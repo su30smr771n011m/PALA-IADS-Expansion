@@ -1,0 +1,27 @@
+using BepInEx.Bootstrap;
+using HarmonyLib;
+using UnityEngine;
+
+namespace LocalStormguard;
+
+[HarmonyPatch(typeof(Application), "version", MethodType.Getter)]
+internal static class GroundVersion
+{
+    private const string Tag = "_pala-iads-0.9.1";
+
+    private static bool Loaded(string id, string version) =>
+        Chainloader.PluginInfos.TryGetValue(id, out var entry) &&
+        entry.Instance && entry.Metadata.Version.ToString() == version;
+
+    [HarmonyPriority(Priority.Last)]
+    [HarmonyAfter("com.resolute.nuclearoption", "com.nikkorap.blueprinter")]
+    private static void Postfix(ref string __result)
+    {
+        if (__result.Contains(Tag)) return;
+        __result += Tag;
+        // Incomplete installs should not look identical to a full pack in Steam lobbies.
+        if (!Loaded("com.rvaleworks.pala.sites", "0.9.1")) __result += "-nosites";
+        if (!Loaded("local.t9k45", "0.9.1")) __result += "-no45";
+        if (!Loaded("local.c75.stormguard.cargo", "1.0.0")) __result += "-nocargo";
+    }
+}
