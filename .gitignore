@@ -1,0 +1,10 @@
+/build/
+*.user
+*.dll
+*.pdb
+*.zip
+*.log
+*.csv
+.DS_Store
+.vs/
+.vscode/

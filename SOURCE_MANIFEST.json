@@ -1,0 +1,641 @@
+{
+  "schemaVersion": 1,
+  "version": "0.9.1",
+  "files": [
+    {
+      "path": ".gitattributes",
+      "bytes": 101,
+      "sha256": "e0bf8f8267a63df80634281773d392bbddcd48821abb6543833a92d918c9ef80"
+    },
+    {
+      "path": ".gitignore",
+      "bytes": 68,
+      "sha256": "74eba314a3fd032e833b55e29953b147132f26475a42f3264276465d70e6c90f"
+    },
+    {
+      "path": "ASSET_RIGHTS.md",
+      "bytes": 1089,
+      "sha256": "753e95768f47763558ef2c52229dab82553881b82044d9ff59067a78c234b985"
+    },
+    {
+      "path": "BUILD.md",
+      "bytes": 2250,
+      "sha256": "c76bcff83cfd5e8859b25acc54ebfdd3acae338964e23b9f2e68ba97e893acdd"
+    },
+    {
+      "path": "LICENSE",
+      "bytes": 1088,
+      "sha256": "a312ddbd37e209adfcb77e6a6f73c58471fbe93c216bc60281799ed40d33a5ee"
+    },
+    {
+      "path": "LICENSING.md",
+      "bytes": 674,
+      "sha256": "26ea6ae892c4389265ade95503f8febba0ce2b79a9de192dfa90534e7201d2c3"
+    },
+    {
+      "path": "media/deployed.png",
+      "bytes": 5964028,
+      "sha256": "b795e2aa1db11cc5217087a22155a68f063d121fc89d4fceeb76be70f2137c11"
+    },
+    {
+      "path": "media/district.png",
+      "bytes": 1631460,
+      "sha256": "ea1dc393631387e94bf4a6fe6a8afe8bf936fdbb72be782dbcaa38ec4aa1122b"
+    },
+    {
+      "path": "media/travel.png",
+      "bytes": 6199412,
+      "sha256": "81b778ec483fb91417216ba869a773df39bfe57a9a9e24b1669769b28ccb0cab"
+    },
+    {
+      "path": "PROVENANCE.md",
+      "bytes": 1883,
+      "sha256": "104328205aba9e2aa142cc833c056a81e0ff0bfb41549dd995c3baa2adf6193c"
+    },
+    {
+      "path": "README.md",
+      "bytes": 5261,
+      "sha256": "67b11995e3c70db8e947eab015dbca7b72de7cf4f8123ffcab164735089f0d62"
+    },
+    {
+      "path": "RELEASE.md",
+      "bytes": 2374,
+      "sha256": "f5f9563f6595f12365cd8bb6390b79dd8b581f93d9df3ecac8997c31c10204e3"
+    },
+    {
+      "path": "SITES.md",
+      "bytes": 7947,
+      "sha256": "9790e6fd12f690022657a9ce3e5efe1cb26ead09315bb0f957a47528455b9713"
+    },
+    {
+      "path": "src/Cargo/Cargo.cs",
+      "bytes": 6217,
+      "sha256": "237408f52706232f65e066eef1f4d3feffc3505a1d95f0fd67baf42cac982ce9"
+    },
+    {
+      "path": "src/Cargo/Chute.cs",
+      "bytes": 2357,
+      "sha256": "93b601993df2bae873e685d98e7dafd771381974b306c584de4ac7ca59097906"
+    },
+    {
+      "path": "src/Cargo/Supply.cs",
+      "bytes": 1791,
+      "sha256": "cfe2b9d799ffa9e7f775ae0792c5054f4ac6a4de3ae5e0ecb1870fecfd13c0c7"
+    },
+    {
+      "path": "src/Exhaust/AamConeRenderer.cs",
+      "bytes": 7261,
+      "sha256": "999d8326e6f98c920024de2d247c4d43a7ce24b23468111c16f4e57728ef6592"
+    },
+    {
+      "path": "src/Exhaust/AamDistantGlow.cs",
+      "bytes": 5804,
+      "sha256": "c12f53293dd812b0abbe3eca113d2426f6bca6d1a33dd08cafadb50c9c22ceb1"
+    },
+    {
+      "path": "src/Exhaust/AamEffectResources.cs",
+      "bytes": 2754,
+      "sha256": "59f92b29f984670bced897a741a25d9a079e049e351ac66844871b8a86b90cf5"
+    },
+    {
+      "path": "src/Exhaust/AamGlowProfile.cs",
+      "bytes": 1987,
+      "sha256": "ac6b56a10840c0e8d4f1fe1d23fd4d48f20d1a7d20bb044cedf614b557c284dd"
+    },
+    {
+      "path": "src/Exhaust/AamVolume.cs",
+      "bytes": 7005,
+      "sha256": "5a48a77541824158493daf49dc071b5f1ed77afd4023307a53039565c57eb396"
+    },
+    {
+      "path": "src/Exhaust/Cone.bin",
+      "bytes": 556554,
+      "sha256": "ba58e1f91be78e99f31966487f22e06cd77f297f34704efdab3c62c24ec5d9fd"
+    },
+    {
+      "path": "src/Exhaust/LICENSE.Resolute.txt",
+      "bytes": 1088,
+      "sha256": "a312ddbd37e209adfcb77e6a6f73c58471fbe93c216bc60281799ed40d33a5ee"
+    },
+    {
+      "path": "src/Exhaust/MotorFlame.cs",
+      "bytes": 5481,
+      "sha256": "5a5524f8d4759feed023b5ad2114e15b35001a7cbcff2df477a33b7b95bcfea0"
+    },
+    {
+      "path": "src/Exhaust/MotorPresentation.cs",
+      "bytes": 8928,
+      "sha256": "779ac13d16d1466a5f745181667d7eb9d10f7fc418ad94b957247d1040d23076"
+    },
+    {
+      "path": "src/Exhaust/SmokeWake.cs",
+      "bytes": 17987,
+      "sha256": "e24ab928e3d4d813f0ed2b16ffd107e8b4e9910d18aeed18b1f9c87c0a2abd3d"
+    },
+    {
+      "path": "src/Sites/Architecture.cs",
+      "bytes": 26757,
+      "sha256": "789ef78c571bd567a88db024929a69e78cb8dd36656d4f9c6eac6b4184897205"
+    },
+    {
+      "path": "src/Sites/Cantonment.cs",
+      "bytes": 5340,
+      "sha256": "3d846aab98bc8fe8dfb4e5f3c88ab4fc716b821afa79c2ecdaf47555652f7ee1"
+    },
+    {
+      "path": "src/Sites/Catalog.cs",
+      "bytes": 18618,
+      "sha256": "a4a7d3e23b195d847cf1e44e4038aa4105ceb41ffdb649cf8cc8d21a5080731d"
+    },
+    {
+      "path": "src/Sites/District.cs",
+      "bytes": 8084,
+      "sha256": "a1f8a0a21bbf99816269cf429adefac39945c7024db383200e530f51ed891aef"
+    },
+    {
+      "path": "src/Sites/Editing.cs",
+      "bytes": 6092,
+      "sha256": "1d848198530146cb4980769bac121c36a9143a79a721bbbbd3aca9711eb5d09a"
+    },
+    {
+      "path": "src/Sites/Fence.cs",
+      "bytes": 2663,
+      "sha256": "7a09e94338260077d3c3551c600af041db7dc89c7029b57e594492aceaef324a"
+    },
+    {
+      "path": "src/Sites/Fit.cs",
+      "bytes": 12885,
+      "sha256": "85a1c35f90c3260511dd8970a97a979eaa3e2cb5e62148781181b8bcf799ed19"
+    },
+    {
+      "path": "src/Sites/Placing.cs",
+      "bytes": 13588,
+      "sha256": "910a3aed5953e69df31b71503ad2597527a17e8793739872be4342e4a3e94943"
+    },
+    {
+      "path": "src/Sites/Preview.cs",
+      "bytes": 19126,
+      "sha256": "80ceaff37db579c41c340f48dcf002d5e2d5c85b22bc8a1cf43239899cdd0965"
+    },
+    {
+      "path": "src/Sites/SiteDispatch.cs",
+      "bytes": 10180,
+      "sha256": "71931739e0b0440949eb91425372867b991078c9a031d84185a522120eacdc7e"
+    },
+    {
+      "path": "src/Sites/SiteFinish.cs",
+      "bytes": 8222,
+      "sha256": "9791125e42caf41aa133165c7ea94359fa55b8d014d201d0efd30d4d01769621"
+    },
+    {
+      "path": "src/Sites/Stores.cs",
+      "bytes": 10409,
+      "sha256": "bdd9617186f55e850e5adc49be69de7d5cd02b99aa17ccc324c0f30bc6400ca2"
+    },
+    {
+      "path": "src/Sites/Surfaces.cs",
+      "bytes": 8494,
+      "sha256": "ab178d24a9b423b878e16cc27deebe5d64a808e088b839c3199c21b1a73e6ada"
+    },
+    {
+      "path": "src/Sites/Tracks.cs",
+      "bytes": 27316,
+      "sha256": "fb48235f81a35ebacb0eb3ceb691e9fd3907fe7e398e5aaf0305797cc2ce6643"
+    },
+    {
+      "path": "src/Sites/Viaduct.cs",
+      "bytes": 8642,
+      "sha256": "59fa2637751181052fc44466fabff3e4a88dd4290b9cb27a72733d46715acaca"
+    },
+    {
+      "path": "src/Stormguard/BoltstrikeCargo.cs",
+      "bytes": 10124,
+      "sha256": "4ec409b5a8663eac3a8a0e8edfc3beea1380efe556923af5ab6e784e20b03647"
+    },
+    {
+      "path": "src/Stormguard/BoltstrikeM.cs",
+      "bytes": 14239,
+      "sha256": "6d51cb99a85e80fa694c33c62682ef359cdaa9e166a0e5b37e6748e1ea351dcb"
+    },
+    {
+      "path": "src/Stormguard/BoltstrikeRound.cs",
+      "bytes": 5085,
+      "sha256": "21c22b616ba2fca5bf2e1ac8378d893c962441fc9efcc4156c0f7d3da8b30c4f"
+    },
+    {
+      "path": "src/Stormguard/ChassisRecipe.cs",
+      "bytes": 7547,
+      "sha256": "feeff25a8fef332ae61ceead087ee33dda26605513430afdafeda3fb22136f0f"
+    },
+    {
+      "path": "src/Stormguard/DisplayFraming.cs",
+      "bytes": 2874,
+      "sha256": "ac7be7274c2114ec3efcca00f17e1716bcce57894f2d3313ee9c41819e17f8ed"
+    },
+    {
+      "path": "src/Stormguard/Family.cs",
+      "bytes": 4770,
+      "sha256": "c113138332bc017e94282ffce17181417349c594ddc77def334adc97aea71838"
+    },
+    {
+      "path": "src/Stormguard/FamilyPaint.cs",
+      "bytes": 2613,
+      "sha256": "4759040fcdce51d2e64c4e3760eb7127f80494b5ee66782988976dcb5e2fd49f"
+    },
+    {
+      "path": "src/Stormguard/GroundVersion.cs",
+      "bytes": 1020,
+      "sha256": "11d3ae26314edbde47c6687fb079823a4ea6a1ab6838aa220fd1b46ea463d9c8"
+    },
+    {
+      "path": "src/Stormguard/HeavyArt.cs",
+      "bytes": 11069,
+      "sha256": "a155f472200c6fc6b3c5eb8d8b91424832608e852d51364db244224610e7fbe3"
+    },
+    {
+      "path": "src/Stormguard/HeavyFactory.cs",
+      "bytes": 8449,
+      "sha256": "2c15a531da2e5f02ffc79b07670e4ffc34dafff88a4d537ee52e8f2121032250"
+    },
+    {
+      "path": "src/Stormguard/HeavyLoft.cs",
+      "bytes": 2618,
+      "sha256": "91901db0358ba14e0751979049c5447bd50aa4da97aeadb2b9fcd62b83ee0af2"
+    },
+    {
+      "path": "src/Stormguard/HeavyRecovery.cs",
+      "bytes": 1359,
+      "sha256": "bf319a69a7d1e864ade8611e1f074e79efa36ab5eff2a406fd24eb0134d6f5e3"
+    },
+    {
+      "path": "src/Stormguard/HeavyRig.cs",
+      "bytes": 9183,
+      "sha256": "0479830f193472250b212ee814fc2c35c3b9a2ed2c52a25e85274cda1f4a8182"
+    },
+    {
+      "path": "src/Stormguard/HeavyRound.cs",
+      "bytes": 10381,
+      "sha256": "9a1b5d1fed1b2139754377162bbd14bac23e375f2d65e5e19ad9ffea7a5b74ca"
+    },
+    {
+      "path": "src/Stormguard/HeavySeeker.cs",
+      "bytes": 9140,
+      "sha256": "eb2802fed5a6dc622a6d30d0170d710c4b2deee3e5f25bd14633924256e92e0d"
+    },
+    {
+      "path": "src/Stormguard/HotLaunchEffect.cs",
+      "bytes": 3920,
+      "sha256": "b579d7394b624f1d357ae0610d98fa91b8f5baa1b8da3ffa4d498b2b867af583"
+    },
+    {
+      "path": "src/Stormguard/IdleSearch.cs",
+      "bytes": 4518,
+      "sha256": "36cfc02e0d053e5f9165fdc3ab88ac6372774a88f6c84333002dd332ff54f4ae"
+    },
+    {
+      "path": "src/Stormguard/LookoutArray.cs",
+      "bytes": 5893,
+      "sha256": "480d1f00f4571773586233992b6e60849b8fa5c3e573874b621b26aecb5a8237"
+    },
+    {
+      "path": "src/Stormguard/ModernArray.cs",
+      "bytes": 7413,
+      "sha256": "05bca16ef4f80688933a90496bde41d9286879beb8a8cef302b21cae396ceaa2"
+    },
+    {
+      "path": "src/Stormguard/ModernDefense.cs",
+      "bytes": 1975,
+      "sha256": "4baad2032c984c9a603a05e8111e7d1d32c99e494ed1831f5bd670abd4a72952"
+    },
+    {
+      "path": "src/Stormguard/MotorAudioEnvelope.cs",
+      "bytes": 1894,
+      "sha256": "221cc5687dfbea50eb6477fe600402cf14bac4e581a475813fc96223f0b274f2"
+    },
+    {
+      "path": "src/Stormguard/MotorPcmWave.cs",
+      "bytes": 2510,
+      "sha256": "1119945440b14262ad53f3977a3e2a67a2b4dc0b77482d7e6363426d39761452"
+    },
+    {
+      "path": "src/Stormguard/NativeAccess.cs",
+      "bytes": 2391,
+      "sha256": "d902680b1c36a6a2c60bf76d15cc7e916e6907e41f7c3b195b17f3f0dfc7bc61"
+    },
+    {
+      "path": "src/Stormguard/Plugin.cs",
+      "bytes": 3511,
+      "sha256": "43b3f4954cf2f0fd389978d5abcaa45f21e203f364813543851abd9aea1e9e40"
+    },
+    {
+      "path": "src/Stormguard/RadarWithdrawal.cs",
+      "bytes": 3069,
+      "sha256": "baaad102608ea3b1937fc5e2e516b7b38daeea2c6cd18a4d84017dd752ac414a"
+    },
+    {
+      "path": "src/Stormguard/RamIlluminator.cs",
+      "bytes": 6562,
+      "sha256": "398c44028561da2fa55f322c5fffcf5cb077611c7c916b24ae8a59e35d3ce5a7"
+    },
+    {
+      "path": "src/Stormguard/RelayCoordination.cs",
+      "bytes": 15505,
+      "sha256": "899cb3544acbe3912a87caeebd0586fdf2f2db5585effd3685e1519be2e48d51"
+    },
+    {
+      "path": "src/Stormguard/RibbonClock.cs",
+      "bytes": 3496,
+      "sha256": "0a40faff581c3b240c1b9cdd6e844d9b9e910a05031800b29cdbe8664c4a0f3f"
+    },
+    {
+      "path": "src/Stormguard/RoundPlumes.cs",
+      "bytes": 14912,
+      "sha256": "3990aa5da23c96251f3c6098fdbf79f356a661194510925b09ba43e33db1f585"
+    },
+    {
+      "path": "src/Stormguard/StaticEW.cs",
+      "bytes": 4337,
+      "sha256": "c83680599bd479474fa864d42a40d69704db7a39d93a65e2d569f694a57822b5"
+    },
+    {
+      "path": "src/Stormguard/Stormguard.cs",
+      "bytes": 20092,
+      "sha256": "71b284d6c8a9e3a39ec4d9beafbae0f5b66647dd61eeeeff997bae94a369b6c2"
+    },
+    {
+      "path": "src/Stormguard/StormguardDeparture.cs",
+      "bytes": 525,
+      "sha256": "593838eefb2571c75f9b4b4bc70d5354598ddccb952fffdf356b7ab338ec0ca3"
+    },
+    {
+      "path": "src/Stormguard/StormguardExit.cs",
+      "bytes": 6377,
+      "sha256": "5653461d41ed6f0705415a757d15d22cbc89a702605ce4a267ce57c117c1de77"
+    },
+    {
+      "path": "src/Stormguard/StormguardLaunchInterlock.cs",
+      "bytes": 1014,
+      "sha256": "a1d71d2e3bd8b7d3d2938c6321acc51679abf93b7c7722469f8d0309e885e778"
+    },
+    {
+      "path": "src/Stormguard/StormguardRangeSelection.cs",
+      "bytes": 424,
+      "sha256": "843e3a6e251012bfa7e387a704b210d8e64b8764ac1fd95c394136d3f55550fc"
+    },
+    {
+      "path": "src/Stormguard/StormguardRig.cs",
+      "bytes": 8998,
+      "sha256": "f853db5cb9eaa1bb27230baba858377e09255db159510b32585c26f270cbab10"
+    },
+    {
+      "path": "src/Stormguard/StormguardTargetHold.cs",
+      "bytes": 449,
+      "sha256": "a39695e70dc54474c5de38bed2f33a5b5fd170b911295ea5b7182324639a1576"
+    },
+    {
+      "path": "src/Stormguard/StormguardTraverseHold.cs",
+      "bytes": 771,
+      "sha256": "f701a2b66f4edc68d1232ea9b06db2007e22dcd51eb6414b73012ffdfabfebdf"
+    },
+    {
+      "path": "src/Stormguard/StormguardTurretHold.cs",
+      "bytes": 138,
+      "sha256": "ea26769e65b27dc2398e1605d4e62fa6bd9cb659b43f519d9f0f023a3b5bfaef"
+    },
+    {
+      "path": "src/Stormguard/StrikeReport.cs",
+      "bytes": 3546,
+      "sha256": "c473a7127f35870989f764202c953349e62f15af0359b2f881112a00bddc407c"
+    },
+    {
+      "path": "src/Stormguard/SupportArt.cs",
+      "bytes": 15806,
+      "sha256": "134fd66363fccce78bd63cace3478d15888618d4324a2e68dc2b58dbc72fbf53"
+    },
+    {
+      "path": "src/Stormguard/SupportArtDeck.cs",
+      "bytes": 6203,
+      "sha256": "50c71781a21d3e7ed7b67e17e3aaa41e7f94986ecfc9c2796523d4b65e490653"
+    },
+    {
+      "path": "src/Stormguard/SupportCargo.cs",
+      "bytes": 12330,
+      "sha256": "3475e979acf56d91b52b543f91bafcfd8090342c34749e421f8364cc4e9fbff7"
+    },
+    {
+      "path": "src/Stormguard/SupportFactory.cs",
+      "bytes": 15120,
+      "sha256": "6d709ad6667d5da096ef0304e6cea77137314f800fd3543b427459550bbbf473"
+    },
+    {
+      "path": "src/Stormguard/SupportVehicle.cs",
+      "bytes": 5464,
+      "sha256": "e88be00e704a9229aff619cf2c68a82f6f7e70cef84a2d0df7bbcddf3cf47771"
+    },
+    {
+      "path": "src/Stormguard/ThermalResponse.cs",
+      "bytes": 1827,
+      "sha256": "46c270aa2a997f356289cd0f615e75f8f6c0e8cc2d4038affc1b4f00509719ed"
+    },
+    {
+      "path": "src/Stormguard/ThermalSight.cs",
+      "bytes": 5123,
+      "sha256": "69eca31ae7cf47032a80e88d2ce5e509a51eff61fe3260d638368f479ac786fd"
+    },
+    {
+      "path": "src/Stormguard/VisualLoader.cs",
+      "bytes": 5501,
+      "sha256": "d658134dd4e530907ad02d106f315e936ed5f240b93bc865462af2b1b94e4255"
+    },
+    {
+      "path": "src/Stormguard/WardEffects.cs",
+      "bytes": 3682,
+      "sha256": "28628d7a23b7c3c58e4d2f1576e8460716cfa4f4b87e20106d1d12435b4b6818"
+    },
+    {
+      "path": "src/Stormguard/WardErGuidance.cs",
+      "bytes": 20174,
+      "sha256": "14291f9cbb72b65d5ed3db3a21b8bc3271421c8468db28c666767ad09611fd5e"
+    },
+    {
+      "path": "src/Stormguard/WardErInitialize.cs",
+      "bytes": 273,
+      "sha256": "234081f56b50fdd5785cba1ce293e9bfaba7ebd1e5eb168f0adf1e88f8bad6e4"
+    },
+    {
+      "path": "src/Stormguard/WardErPolicy.cs",
+      "bytes": 7007,
+      "sha256": "7b0e8dda6093b48dfb577d1e48561fcd29d054473582e12ee3795eb5d3177e6b"
+    },
+    {
+      "path": "src/Stormguard/WardErPresentation.cs",
+      "bytes": 3610,
+      "sha256": "66037d2fac234ff05b2a81413dc05d3f84803cc5f546e7903259e85b2c9d28b8"
+    },
+    {
+      "path": "src/Stormguard/WardErSeek.cs",
+      "bytes": 313,
+      "sha256": "e6f578139dc439da9610d7163af2640d9041e1a152aff7db292da462c97455ac"
+    },
+    {
+      "path": "src/Stormguard/WardErSlowChecks.cs",
+      "bytes": 330,
+      "sha256": "828dcd3ded545e0c0275edc1e3ca00889784d2b2bf2b9427f8fbcf8639c7d4b2"
+    },
+    {
+      "path": "src/Stormguard/WardFactory.cs",
+      "bytes": 13553,
+      "sha256": "4ae1049f957b42e984e61c1e0d25637c951558a796725afa1ed49b3ea1306486"
+    },
+    {
+      "path": "src/Stormguard/WardLink.cs",
+      "bytes": 2900,
+      "sha256": "fdeb6d76a528af4da3bf17fd008f92c033050de57fc3aace0005a6a5b0235a69"
+    },
+    {
+      "path": "src/Stormguard/WardMotor.cs",
+      "bytes": 10123,
+      "sha256": "5afd65ecf6ef3eefab4cea5a6c2033cc5ee6e3d7b1613d77e6b92b18641420e0"
+    },
+    {
+      "path": "src/Stormguard/WardMotorClientStarted.cs",
+      "bytes": 313,
+      "sha256": "40b9b243bf4052b12f69e442b13604def8144dd35b158842debd0f5937f48b27"
+    },
+    {
+      "path": "src/Stormguard/WardMotorMessage.cs",
+      "bytes": 179,
+      "sha256": "3a9b330acd7eb7e25021893b0f5a6e1ec213c7de9e83c2db2cadc93bea17021e"
+    },
+    {
+      "path": "src/Stormguard/WardMotorNetwork.cs",
+      "bytes": 2777,
+      "sha256": "26dafe4d60eda27016e019460d2f3de9ec95c2c7095d3896d1e6047a90796697"
+    },
+    {
+      "path": "src/Stormguard/WardMotorPatch.cs",
+      "bytes": 312,
+      "sha256": "b95fe2193865f5afbe20f7852dd743d239f964785d054629b9e5ce1434494883"
+    },
+    {
+      "path": "src/Stormguard/WardNativeSmoke.cs",
+      "bytes": 5928,
+      "sha256": "bfff16495e61ed690275c6f1d13e153129276717c41701494d22e14adca8da9d"
+    },
+    {
+      "path": "src/T9K45/Art.cs",
+      "bytes": 3221,
+      "sha256": "bcbe1897a14342082cd6a6d50ffdcca08ddab68e9d86f8d6b64042d67d1b290e"
+    },
+    {
+      "path": "src/T9K45/Cargo.cs",
+      "bytes": 9367,
+      "sha256": "31d1094dff03e346dfa6f908425cc76cf766ea93c792644d248ca88bb288cbc7"
+    },
+    {
+      "path": "src/T9K45/Clearance.cs",
+      "bytes": 4536,
+      "sha256": "ae0aca3cea83f15ac77618d27fb4b6547773e0ffb0c66b56d4f11852120327ca"
+    },
+    {
+      "path": "src/T9K45/CommandPost.cs",
+      "bytes": 11433,
+      "sha256": "6920f5d1b85dc25134d2a243a0d0e37bc66f3d6a38c48c95122ec4b0503d953a"
+    },
+    {
+      "path": "src/T9K45/CommandReceiver.cs",
+      "bytes": 4946,
+      "sha256": "d73efc0e2b7213b406feb24639b845d1deb70a53575696febb78750f083e0bb8"
+    },
+    {
+      "path": "src/T9K45/Engagement.cs",
+      "bytes": 1942,
+      "sha256": "769b8087c5cc7809afee9bab615ddd32d82c296effb71b0228bcd1ff4ee747cf"
+    },
+    {
+      "path": "src/T9K45/LaunchChoice.cs",
+      "bytes": 3206,
+      "sha256": "c2cfddf71cc8f330966ea915da2327193cd9e68d4e6e4d4f51e008cbfa680489"
+    },
+    {
+      "path": "src/T9K45/LaunchWarning.cs",
+      "bytes": 3353,
+      "sha256": "2db1b9e8d10fc4c6d4864b9c665e6a653efa4710b3008e58bedb302d8d8618ce"
+    },
+    {
+      "path": "src/T9K45/NativeAccess.cs",
+      "bytes": 2388,
+      "sha256": "d41d50f30e275d473a2d36186920cad393f6ddecbe7f44e0b43c99acdc6ad8be"
+    },
+    {
+      "path": "src/T9K45/Passage.cs",
+      "bytes": 6490,
+      "sha256": "09f76f2298bfc518b39b9aaf4910788276dbe59350e81a2809020fad924ea386"
+    },
+    {
+      "path": "src/T9K45/Plugin.cs",
+      "bytes": 4918,
+      "sha256": "01ee2ba2ba71ada7b167bde77fe0656171f7e420bebb8ca27a8b71b7747c77bf"
+    },
+    {
+      "path": "src/T9K45/RackMotion.cs",
+      "bytes": 968,
+      "sha256": "31250bf8209590a9e471fac571330378d5cff47951c6c9078e5545011d622989"
+    },
+    {
+      "path": "src/T9K45/Round.cs",
+      "bytes": 9911,
+      "sha256": "6adec1f9764e11962c01b41f0dfba3e176db51ecad732402e9d2145bf2ad3109"
+    },
+    {
+      "path": "src/T9K45/SensorProfile.cs",
+      "bytes": 1188,
+      "sha256": "839e51eaa6fa767e5ccafe6fb3559c8b67a0f35d176eb7b2d6d224106c355125"
+    },
+    {
+      "path": "src/T9K45/SpentBooster.cs",
+      "bytes": 4338,
+      "sha256": "904e05895a41117486013f1df45b08adfa1e843aa87ff8e6bebc77bc1c181c06"
+    },
+    {
+      "path": "src/T9K45/Stations.cs",
+      "bytes": 7960,
+      "sha256": "2ab3060c727f3159bc0870e4997327020dc44083da399279aa1a1b62fc60565d"
+    },
+    {
+      "path": "src/T9K45/T45Rig.cs",
+      "bytes": 7176,
+      "sha256": "80aeff3b11effe62664123f332e3b79bd4534a42503d3d8ee0947802d31817a7"
+    },
+    {
+      "path": "src/T9K45/Tail.cs",
+      "bytes": 3142,
+      "sha256": "c230fd058512ce8a907d098d01649b47d24ba44f99d2b4e4e61f2ac28e4644c1"
+    },
+    {
+      "path": "src/T9K45/ThermalResponse.cs",
+      "bytes": 1822,
+      "sha256": "cbea1b634e8a1938f3d2233c037abb1ff4d6e622d8ae505e142ac6591e0d0123"
+    },
+    {
+      "path": "src/T9K45/ThermalSight.cs",
+      "bytes": 5211,
+      "sha256": "9e6d7f24949de73ad27104aaf9b5e242d785273db3df005b7a698e42737c30b6"
+    },
+    {
+      "path": "src/T9K45/Vehicle.cs",
+      "bytes": 14468,
+      "sha256": "e6d1644c20123a2e2e74d859901a47792b7025535d25f112b9955874cab463e3"
+    },
+    {
+      "path": "src/T9K45/VisualLoader.cs",
+      "bytes": 5315,
+      "sha256": "6a0393ad4ec55aa068493f3ea775e7d8ade36b87e8ef55db02730f20738e52e3"
+    },
+    {
+      "path": "tools/Build.ps1",
+      "bytes": 2736,
+      "sha256": "0f3af5d492b9ba1f1e679b259cd3a6d2a15a6ae023e3a39974d725e51a6daeeb"
+    }
+  ]
+}

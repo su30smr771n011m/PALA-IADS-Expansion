@@ -1,0 +1,3 @@
+# Keep the release source inventory valid across checkouts on Windows and Linux.
+* -text
+*.png binary
