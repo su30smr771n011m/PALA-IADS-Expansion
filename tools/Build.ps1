@@ -34,7 +34,7 @@ foreach ($item in ([ordered]@{'Stormguard'='Stormguard.dll'; 'T9K45'='T9K45.dll'
     } elseif ($item.Key -eq 'Sites') {
         # Match the order and logical source paths of the stand-alone Sites build.
         $mapper = "$root/src/Sites=Sites"
-        $inputFiles = @('Catalog','Fit','Surfaces','SiteFinish','Placing','Editing','Architecture','Preview','Tracks','Viaduct','Fence','Cantonment','District','Stores','SiteDispatch') |
+        $inputFiles = @('Catalog','Fit','Surfaces','SiteFinish','Placing','Editing','Architecture','Preview','Tracks','Viaduct','Fence','Cantonment','District','Stores','SiteDispatch','NextSites','SiteControls') |
             ForEach-Object { "$root/src/Sites/$_.cs" }
     }
     & $Compiler /nologo /target:library /noconfig /nostdlib+ /langversion:latest /nowarn:0649 /deterministic+ /optimize+ "/pathmap:$mapper" "/out:$target" "@$rsp" @extra @inputFiles
