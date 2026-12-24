@@ -1,29 +1,68 @@
 # Mission editor guide
 
-Use **PALA Sites** in Nuclear Option’s mission editor to place a battery in one click. To build around a ridge or an existing road, start with the smaller bays, posts and service areas.
-
 ## Place a site
 
-1. In the mission editor, open **+ New** and choose a faction. Open **PALA Sites** below **Faction**. If the **Unit Type** list covers it, close that list first. Select **Stormguard pair** for a compact first try.
-2. Aim at an open patch of dry ground. Scroll to turn the preview. An orange marker identifies the first unsuitable footprint. Move or turn the layout, or use smaller modules on uneven ground.
-3. Click once. Hold **Shift** or enable **Place More** to repeat. **Esc** cancels the current preview. Normally a click leaves the new set selected.
-4. Use **Center** rotation to turn the entire selection. **Local** turns each item in place. Complete, unmodified groups refit to suitable terrain on horizontal moves and duplication. Individual moves and vertical changes follow the native editor rules. If a group edit encounters bad ground a notice says the refit was skipped. Move the group back to clear ground.
+1. Open **+ New**. Select the ninth tab, the white site icon on the right. Use **Unit Type** to select a preset. Try **[Field] [Small] Stormguard pair** first. Select the faction. **Contents** shows the vehicles and the total price from the active game definitions.
+2. Aim at open, dry ground. A blocked placement shows an orange marker and a short reason. Turn the site, move it or try a smaller section to avoid a ridge, trees or water.
+3. Scroll for the editor’s usual 15° step. Hold **Ctrl** while scrolling for 1° steps, or type an angle in **Heading** under **Position** and press Enter. Angle snapping takes precedence over the wheel steps.
+4. Click once. Hold **Shift** or enable **Place More** to repeat. **Esc** cancels the preview. Choose any of the other eight tabs for the stock unit lists.
+5. For an existing complete site, select **Group** and use the **R** tool around the group centre. Choose **Center** to rotate the whole group. **Local** rotates each member about its own pivot. Moving the entire group horizontally, rotating around its centre or duplicating it tries to refit each footprint. If you see **Terrain fit skipped**, move back to clear ground. Individual edits and vertical moves use the normal editor rules.
 
-## Choose the footprint
+## Site presets in menu order
 
-The three permanent sites include armed guard towers, accommodation, a kitchen, a canteen, offices and covered service areas. The **+** option adds Lookout and Static inside the original fence. The large site splits nine launchers across three loops, each with three bays and a local pallet.
+The reserves below exclude rounds loaded on the vehicles. The vehicle list covers the T9K family. The saved object count includes the buildings, stores and other placed pieces. The support post is intended to join other units.
 
-| Choice | Saved objects | Reserve | Layout |
+| Unit Type | Objects | Reserve | T9K vehicles |
 | --- | ---: | ---: | --- |
-| RAM-97 permanent base | 162 | 34 t | About 299 × 328 m inside the perimeter. Allow another 38 m for the entrance. Four launchers, raised Turntable and Watchtower, Relay, Boltstrike-M and Thunderclap. One bunker, two pallets and a container. |
-| RAM-97 permanent + | 167 | 34 t | Same footprint. From the gate, raised Lookout is beyond Relay on the left. Static sits on the right, short of Watchtower. |
-| RAM-97 large base | 269 | 62 t | About 557 × 478 m plus 38 m at the entrance. Three launcher groups, two Turntables, Watchtower, Relay, raised Lookout, Static, Boltstrike-M and three Thunderclaps. Six guard towers, two bunkers, three pallets and two containers under cover. |
-| RAM-97 field battery | 34 | 22 t | Turntable, four quad launchers, Watchtower, Relay, Boltstrike-M, Thunderclap, a covered container and two screened pallets. |
-| RAM-97 section | 12 | 10 t | Turntable, two quad launchers and a screened container. |
-| Stormguard battery | 24 | 16 t | Three launchers, Watchtower, Relay, a covered container and a pallet. |
-| Stormguard pair | 10 | 10 t | Two launchers, a screened reserve pallet and an entrance. |
+| [Field] [Small] Stormguard pair | 12 | 10 t | 2 × Stormguard |
+| [Field] [Small] Stormguard and Thunderclap | 12 | 6 t | Stormguard, Thunderclap |
+| [Field] [Small] Point defence section | 14 | 6 t | 2 × Thunderclap, Boltstrike-M |
+| [Field] [Small] RAM-97 light section | 15 | 10 t | Quad Launcher, Thunderclap, Lookout |
+| [Field] [Small] RAM-97 section | 14 | 10 t | 2 × Quad Launcher, Turntable |
+| [Field] [Medium] Stormguard section | 19 | 10 t | 2 × Stormguard, 2 × Thunderclap, Relay |
+| [Field] [Medium] Stormguard battery | 26 | 16 t | 3 × Stormguard, Watchtower, Relay |
+| [Field] [Medium] RAM-97 defended section | 25 | 16 t | 2 × Quad Launcher, Turntable, 2 × Thunderclap, Relay |
+| [Field] [Large] RAM-97 battery | 40 | 22 t | 4 × Quad Launcher, Turntable, 2 × Thunderclap, Boltstrike-M, Watchtower, Relay |
+| [Field] [Large] Mixed battery | 35 | 26 t | 2 × Stormguard, 2 × Quad Launcher, Turntable, 2 × Thunderclap, Relay |
+| [Permanent] [Medium] Stormguard base | 125 | 28 t | 3 × Stormguard, 2 × Thunderclap, Watchtower, Relay |
+| [Permanent] [Large] RAM-97 base | 168 | 34 t | 4 × Quad Launcher, Turntable, 2 × Thunderclap, Boltstrike-M, Watchtower, Relay |
+| [Permanent] [Large] RAM-97 base + | 173 | 34 t | 4 × Quad Launcher, Turntable, 2 × Thunderclap, Boltstrike-M, Watchtower, Relay, Lookout, Static |
+| [Permanent] [Extra large] RAM-97 base | 277 | 62 t | 9 × Quad Launcher, 2 × Turntable, 4 × Thunderclap, Boltstrike-M, Watchtower, Relay, Lookout, Static |
+| [Support] [Small] Radar post | 16 | 6 t | Thunderclap, Watchtower, Relay |
 
-**Launcher group** adds one three-bay loop and a 10 t container. Put a friendly deployed Turntable or Lookout within 300 m of each new RAM-97 launcher. **Raised Lookout** includes a level deck and ramp. Leave room for deployment. Turn approach stubs toward one another where you combine modules.
+The four permanent sites include armed guard towers, accommodation, a kitchen, a canteen, offices and covered service areas. The **RAM-97 base +** adds Lookout and Static inside the same perimeter as the large RAM-97 base. The extra large base has three loops with three quad launchers each, four Thunderclaps and a Boltstrike-M. Allow extra room outside the perimeter for the entrance.
+
+## Parts in menu order
+
+Use parts to follow a ridge or an existing road. Align the access stubs when combining bays. The launcher group includes one three-bay loop and a 10 t container. A friendly deployed Turntable or Lookout is needed within 300 m of each RAM-97 launcher.
+
+| Unit Type | Objects | Reserve |
+| --- | ---: | ---: |
+| [Part] RAM-97 bay | 2 | – |
+| [Part] Turntable bay | 2 | – |
+| [Part] Stormguard bay | 2 | – |
+| [Part] Boltstrike-M bay | 2 | – |
+| [Part] Thunderclap bay | 2 | – |
+| [Part] Watchtower post | 3 | – |
+| [Part] Relay post | 3 | – |
+| [Part] Covered stores | 6 | 10 t |
+| [Part] Gate and lane | 4 | – |
+| [Part] Lookout post | 3 | – |
+| [Part] Static post | 3 | – |
+| [Part] Launcher group | 7 | 10 t |
+| [Part] Canteen and kitchen | 2 | – |
+| [Part] Administration | 2 | – |
+| [Part] Guarded entrance | 6 | – |
+| [Part] Perimeter fence | 4 | – |
+| [Part] Barracks | 2 | – |
+| [Part] Raised Watchtower | 2 | – |
+| [Part] Raised Turntable | 2 | – |
+| [Part] Raised Lookout | 2 | – |
+| [Part] Munitions pallets | 3 | 12 t |
+| [Part] Covered ammunition bay | 3 | 10 t |
+| [Part] Field magazine | 5 | 10 t |
+
+## Terrain and approaches
 
 Each item follows the ground under its own footprint. A gentle slope across the whole site can work even when the elevation change is considerable. A short sharp ridge under a single building can block placement. Trees, water and obstructions may rule out an approach. Try turning the preview to change which parts cross the slope.
 
@@ -35,7 +74,7 @@ The permanent base uses the game's working ammunition bunker, including its stan
 
 Reserves exclude rounds on the vehicles. A normal pallet holds 6 t, a container 10 t and a bunker 12 t. Pallets and containers reach stopped friendlies within 100 m. Bunkers reach 300 m. The game picks an eligible supply point and debits the stock. Nearby friendlies can draw from the same supply. Destroyed or depleted stores cannot supply more rounds.
 
-The **Stormguard pair** shares a special 10 t pallet that uses the stock pallet model. Keep the generated name `PALA 07 42B Section reserve ammunition` (the number varies). The game uses its normal 6 t value if the tag is removed. A full 10 t reserve can issue 23 RAM-68 rounds if nothing else draws on it. The remaining 340 kg will not pay for another 420 kg round.
+The **Stormguard pair** shares a special 10 t pallet that uses the stock pallet model. Keep the generated name `PALA 07 42B C Section reserve ammunition` (the number varies). The game uses its normal 6 t value if the tag is removed. A full 10 t reserve can issue 23 RAM-68 rounds if nothing else draws on it. The remaining 340 kg will not pay for another 420 kg round.
 
 New sites use stationary stores. Previously saved sites keep their old trucks, pallets or empty positions. For extra capacity, use **Covered ammunition bay** or **Covered stores** for a 10 t container, **Munitions pallets** for two 6 t pallets, or **Field magazine** for a stockpile and a 10 t container. Choose the same faction as the vehicles. Save under a new name to retain the original mission.
 
@@ -45,7 +84,7 @@ When a named site vehicle has an empty missile or gun station, keep it stopped o
 
 A delivery needs an operational base, a compatible spawn point, an AI slot and an available aircraft above faction reserves. Terrain, competing jobs, combat, stock and landing clearance can prevent delivery. The mod uses existing flight orders and leaves manual loadouts alone.
 
-Earlier 144-piece permanent sites retain their original locations and names when reopened. To use the larger layout, place a new permanent base on clear ground.
+Earlier missions keep their existing positions, stores, roads and piece names. The menu creates C-edition sites. For example, `PALA 07 42B C Section reserve ammunition` identifies a single piece of the seventh group. The menu titles are for display only. Unmarked and B-edition groups reopen using their original layouts. To use a revised edition, place a new site on clear ground.
 
 ## Save, edit and play
 
