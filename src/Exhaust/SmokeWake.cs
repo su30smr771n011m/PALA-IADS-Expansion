@@ -1,108 +1,101 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
 namespace Pala.Visual;
 
-// Each exhaust distance is sampled just once. Within every eight samples,
-// alternate marks thin out as their neighbours expand. No camera-facing
-// ribbon, no old and new strips, and no per-frame walk of an entire trail.
+// One floating-origin anchor per continuous segment. The motor only supplies
+// samples. Smoke already in the air outlives its motor, target and launcher.
+[DefaultExecutionOrder(100)]
 internal sealed class SmokeWake : MonoBehaviour
 {
     internal const string Title = "PALA smoke wake";
-    static Material cloud;
-    static readonly float[] times = {0,.09f,.32f,.83f,1.8f,3.8f,6.5f,12f,19.4f};
-    static readonly float[] diameters = {1.78f,2.28f,3.22f,4.44f,6.4f,9.75f,13.1f,17.6f,23.6f};
-    static readonly float[] lives = {19.4f,6.35f,2.3f,.82f};
-    static readonly float[] thin = {15f,3.65f,1.25f,.38f};
-    static readonly int[] order = {0,3,2,3,1,3,2,3};
-    static readonly ParticleSystem.MinMaxCurve[] sizes = new ParticleSystem.MinMaxCurve[4];
-    static readonly ParticleSystem.MinMaxGradient[] fades = new ParticleSystem.MinMaxGradient[4];
-    static readonly int[] limit = {15100,5100,3820,2890};
-    static bool curves;
-    static readonly ParticleSystem.MinMaxCurve[] jets = new ParticleSystem.MinMaxCurve[4];
-    readonly ParticleSystem[] mist = new ParticleSystem[4];
-    Transform space;
-    Vector3 previous,lip,axis,prevAft;
-    float jet;
-    const float Drag = 13f;
-    float last,scale,spacing,untilNext,ignition,previousFeed,arc,light;
-    int sample;
-    bool feeding,first,inside,wasLit;
-    const float Glide=.083f;
-    float lastValue;
-    static float Afterglow(float t){
-        // The thick core recedes first. Residual exhaust thins into a very
-        // light condensation trail. Neither interval changes simulation state.
-        float residual=1-Mathf.SmoothStep(0,1,t/1.58f);
-        float core=1-Mathf.SmoothStep(0,1,t/.47f);
-        return .74f*core+.26f*residual;
-    }
-    uint noise;
+    static ParticleSystemRenderer puffSource, trailSource;
+    static readonly List<ParticleSystemVertexStream> Streams=new List<ParticleSystemVertexStream>{
+        ParticleSystemVertexStream.Position,ParticleSystemVertexStream.Normal,
+        ParticleSystemVertexStream.Color,ParticleSystemVertexStream.UV,
+        ParticleSystemVertexStream.Tangent
+    };
 
-    // All four emitters share the actual in-game RAM-45 cloud material,
-    // including its normal texture, lighting and depth fade. Never edit it.
-    static Material Stock()
-    {
-        if(cloud)return cloud;
+    static void LoadStock(){
+        if(puffSource && trailSource)return;
         foreach(var d in Encyclopedia.i.missiles){
             if(!d || d.jsonKey!="SAM_Radar1" || !d.unitPrefab)continue;
-            var source=d.unitPrefab.transform.Find("smokeParticles/smokeParticlesStart");
-            if(source)cloud=source.GetComponent<ParticleSystemRenderer>()?.sharedMaterial;
+            var root=d.unitPrefab.transform;
+            puffSource=root.Find("smokeParticles/smokeParticlesStart")?.GetComponent<ParticleSystemRenderer>();
+            trailSource=root.Find("smokeParticles/smokeTrail")?.GetComponent<ParticleSystemRenderer>();
             break;
         }
-        if(!cloud || !cloud.shader || !cloud.shader.isSupported)
-            throw new InvalidOperationException("Stock RAM-45 cloud unavailable");
-        // A narrow trail stacks the lit edges of many clouds in the same
-        // view. Use the game's billow and a gentler normal on our copy.
-        cloud=new Material(cloud){name="PALA diffuse exhaust",hideFlags=HideFlags.HideAndDontSave};
-        if(cloud.HasProperty("_BumpScale"))cloud.SetFloat("_BumpScale",.23f);
-        // Stock midground smoke has an emission texture but the keyword
-        // is off. Use the lit exhaust variant on the copy to lift the underside.
-        if(cloud.HasProperty("_EmissionColor") && cloud.HasProperty("_EmissionMap") &&
-            cloud.GetTexture("_EmissionMap")){
-            cloud.EnableKeyword("_EMISSION");
-            cloud.SetColor("_EmissionColor",new Color(.69f,.69f,.69f,1));
+        if(!puffSource || !puffSource.sharedMaterial || !trailSource || !trailSource.trailMaterial){
+            puffSource=trailSource=null;
+            throw new InvalidOperationException("Stock RAM-45 exhaust unavailable");
         }
-        return cloud;
     }
 
-    // Same expansion in seconds at every spacing. Each successive thinning
-    // is an interleaved fade, with a soft envelope through the remaining life.
-    static float Value(float[] time,float[] values,float t){
-        for(int i=1;i<time.Length;i++)
-            if(t<=time[i])return Mathf.Lerp(values[i-1],values[i],Mathf.InverseLerp(time[i-1],time[i],t));
-        return values[values.Length-1];
+    static Color Tint(ParticleSystemRenderer renderer){
+        var start=renderer.GetComponent<ParticleSystem>().main.startColor;
+        var c=start.mode==ParticleSystemGradientMode.Color ? start.color :
+            start.mode==ParticleSystemGradientMode.TwoColors ? Color.Lerp(start.colorMin,start.colorMax,.5f) : Color.white;
+        return c.maxColorComponent>.05f ? c : Color.white;
     }
-    static void BuildCurves(){
-        if(curves)return;
-        var age=new[]{0,.13f,.48f,1.1f,1.95f,3.75f,5.4f,8f,12f,15.4f,19.4f};
-        var alpha=new[]{.13f,.38f,.327f,.31f,.26f,.21f,.186f,.126f,.074f,.035f,0};
-        for(int k=0;k<4;k++){
-            var size=new AnimationCurve();
-            float life=lives[k];
-            jets[k]=Flow(Drag,life);
-            for(int i=0;i<times.Length && times[i]<life;i++){
-                float slope=(diameters[i+1]-diameters[i])/(times[i+1]-times[i]);
-                size.AddKey(new Keyframe(times[i]/life,diameters[i],slope*life,slope*life));
-            }
-            size.AddKey(new Keyframe(1,Value(times,diameters,life)));
-            sizes[k]=new ParticleSystem.MinMaxCurve(1f,size);
-            var tint=new Gradient();
-            var keys=new GradientAlphaKey[8];
-            var stops=k==0?new[]{0f,.13f,.55f,2.15f,5.4f,9.2f,14.3f,life}
-                          :new[]{0f,.13f,Mathf.Min(.51f,life*.45f),life*.49f,
-                                 life*.61f,life*.75f,life*.89f,life};
-            for(int i=0;i<keys.Length;i++){
-                float t=stops[i];
-                float f=Value(age,alpha,t);
-                if(k>0)f*=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(thin[k],life,t));
-                keys[i]=new GradientAlphaKey(f,t/life);
-            }
-            tint.SetKeys(new[]{new GradientColorKey(Color.white,0f),new GradientColorKey(Color.white,1f)},keys);
-            fades[k]=new ParticleSystem.MinMaxGradient(tint);
+
+    // No copies or changes to smoke_midground. Its normal map needs the
+    // tangent stream even on a billboard. The same rule applies on the pad.
+    internal static void Shade(ParticleSystemRenderer r){
+        LoadStock();
+        r.sharedMaterial=puffSource.sharedMaterial;
+        r.renderMode=ParticleSystemRenderMode.Billboard;
+        r.alignment=puffSource.alignment;
+        r.normalDirection=puffSource.normalDirection;
+        r.sortMode=puffSource.sortMode;
+        r.maxParticleSize=2.5f;
+        r.minParticleSize=0f;
+        r.allowRoll=true;
+        r.SetActiveVertexStreams(Streams);
+    }
+
+    static ParticleSystem SystemFor(Transform parent,bool ribbon,int capacity){
+        var obj=new GameObject(ribbon?"Smoke ribbon":"Smoke puffs"){layer=parent.gameObject.layer};
+        obj.transform.SetParent(parent,false);
+        var p=obj.AddComponent<ParticleSystem>();
+        p.Stop(false,ParticleSystemStopBehavior.StopEmittingAndClear);
+        var main=p.main;
+        main.playOnAwake=false;
+        main.startSpeed=0f;
+        main.maxParticles=capacity;
+        main.cullingMode=ParticleSystemCullingMode.AlwaysSimulate;
+        main.simulationSpace=ParticleSystemSimulationSpace.Local;
+        main.scalingMode=ParticleSystemScalingMode.Local;
+        var emission=p.emission;
+        emission.enabled=false;
+        var shape=p.shape;
+        shape.enabled=false;
+        var r=obj.GetComponent<ParticleSystemRenderer>();
+        r.shadowCastingMode=ShadowCastingMode.Off;
+        if(!ribbon)Shade(r);
+        else{
+            var source=trailSource.GetComponent<ParticleSystem>().trails;
+            var trails=p.trails;
+            trails.enabled=true;
+            trails.mode=ParticleSystemTrailMode.Ribbon;
+            trails.ribbonCount=1;
+            trails.splitSubEmitterRibbons=false;
+            trails.attachRibbonsToTransform=false;
+            trails.textureMode=ParticleSystemTrailTextureMode.RepeatPerSegment;
+            trails.textureScale=source.textureScale;
+            trails.generateLightingData=source.generateLightingData;
+            trails.inheritParticleColor=true;
+            trails.sizeAffectsWidth=true;
+            trails.widthOverTrail=1f;
+            trails.colorOverLifetime=Color.white;
+            trails.colorOverTrail=Color.white;
+            r.renderMode=ParticleSystemRenderMode.None;
+            r.sharedMaterial=trailSource.sharedMaterial;
+            r.trailMaterial=trailSource.trailMaterial;
+            r.normalDirection=trailSource.normalDirection;
         }
-        curves=true;
+        return p;
     }
     static ParticleSystem.MinMaxCurve Flow(float rate,float life){
         var arc=new AnimationCurve();
@@ -116,46 +109,6 @@ internal sealed class SmokeWake : MonoBehaviour
         arc.AddKey(new Keyframe(9f/decay,0,0,0));
         arc.AddKey(new Keyframe(1,0));
         return new ParticleSystem.MinMaxCurve(1f,arc);
-    }
-    static ParticleSystem Cloud(Transform parent,int k,Material material,int cap=0){
-        var obj=new GameObject("Smoke "+(1<<(3-k))){layer=parent.gameObject.layer};
-        obj.transform.SetParent(parent,false);
-        var p=obj.AddComponent<ParticleSystem>();
-        p.Stop(false,ParticleSystemStopBehavior.StopEmittingAndClear);
-        var main=p.main;
-        main.playOnAwake=false;
-        main.startSpeed=0;
-        main.startLifetime=lives[k];
-        main.maxParticles=cap>0 ? cap:limit[k];
-        main.cullingMode=ParticleSystemCullingMode.AlwaysSimulate;
-        main.simulationSpace=ParticleSystemSimulationSpace.Local;
-        main.scalingMode=ParticleSystemScalingMode.Local;
-        var emission=p.emission;
-        emission.enabled=false;
-        var shape=p.shape;
-        shape.enabled=false;
-        var size=p.sizeOverLifetime;
-        size.enabled=true;
-        size.size=sizes[k];
-        // Use a time curve for deceleration. Multiplying drag by speed can
-        // arrest a fast particle in the first game tick, even at 60 Hz.
-        var flow=p.velocityOverLifetime;
-        flow.enabled=true;
-        flow.speedModifier=jets[k];
-        var fade=p.colorOverLifetime;
-        fade.enabled=true;
-        fade.color=fades[k];
-        var r=obj.GetComponent<ParticleSystemRenderer>();
-        r.sharedMaterial=material;
-        r.shadowCastingMode=ShadowCastingMode.Off;
-        r.renderMode=ParticleSystemRenderMode.Billboard;
-        r.alignment=ParticleSystemRenderSpace.Facing;
-        r.normalDirection=1f;
-        r.maxParticleSize=2.5f;
-        r.minParticleSize=0f;
-        r.allowRoll=true;
-        p.Play(false);
-        return p;
     }
 
     // One local system per launch. The short rack jet is the dense core.
@@ -181,8 +134,8 @@ internal sealed class SmokeWake : MonoBehaviour
             var basePoint=at+along*travel-up*height;
             if(Physics.Raycast(basePoint+Vector3.up*4,Vector3.down,out var hit,9,
                     PhysicsLayers.StaticsMask,QueryTriggerInteraction.Ignore))basePoint=hit.point;
-            BuildCurves();
-            var ps=Cloud(Datum.origin,0,Stock(),72);
+            LoadStock();
+            var ps=SystemFor(Datum.origin,false,72);
             obj=ps.gameObject;
             obj.name="PALA launch wash";
             obj.layer=outlet.gameObject.layer;
@@ -192,9 +145,10 @@ internal sealed class SmokeWake : MonoBehaviour
             main.loop=false;
             main.duration=1f;
             main.stopAction=ParticleSystemStopAction.Destroy;
-            const float duration=21.6f;
+            const float duration=SmokeProfile.GroundLife;
             float drag=Mathf.Clamp(65f/(height+7f),2.3f,3.8f);
             var flow=ps.velocityOverLifetime;
+            flow.enabled=true;
             flow.speedModifier=Flow(drag,duration);
             var noise=ps.noise;
             noise.enabled=true;
@@ -203,6 +157,7 @@ internal sealed class SmokeWake : MonoBehaviour
             noise.scrollSpeed=.14f;
             noise.quality=ParticleSystemNoiseQuality.Low;
             var growth=ps.sizeOverLifetime;
+            growth.enabled=true;
             growth.size=new ParticleSystem.MinMaxCurve(1f,new AnimationCurve(
                 new Keyframe(0,.075f),new Keyframe(.015f,.38f),
                 new Keyframe(.058f,.65f),new Keyframe(.26f,1f),new Keyframe(1f,1.72f)));
@@ -213,6 +168,7 @@ internal sealed class SmokeWake : MonoBehaviour
                     new GradientAlphaKey(.81f,.127f),new GradientAlphaKey(.48f,.32f),
                     new GradientAlphaKey(.22f,.56f),new GradientAlphaKey(.066f,.8f),new GradientAlphaKey(0,1)});
             var opacity=ps.colorOverLifetime;
+            opacity.enabled=true;
             opacity.color=g;
             ps.Play(false);
             // Sample a compact disc with an extra push down the exhaust axis.
@@ -230,7 +186,7 @@ internal sealed class SmokeWake : MonoBehaviour
                         up*(.97f+.66f*Mathf.Sin(4.36f*i)))*scale;
                 var ep=new ParticleSystem.EmitParams();
                 ep.position=(side*(.19f*Mathf.Sin(a))+up*(.17f*Mathf.Cos(a)))*scale;
-                ep.startLifetime=duration+3.65f*Mathf.Sin(i*2.014f);
+                ep.startLifetime=duration+.5f*Mathf.Sin(i*2.014f);
                 ep.velocity=(end-at)*drag*(duration/ep.startLifetime);
                 ep.startSize=(12.75f+2.1f*Mathf.Cos(i*1.37f))*scale;
                 ep.rotation=i*137f;
@@ -238,7 +194,7 @@ internal sealed class SmokeWake : MonoBehaviour
                 ep.startColor=new Color(1f,1f,1f,scale>1.2f?.102f:.139f);
                 ps.Emit(ep,1);
             }
-            Destroy(obj,27f);
+            Destroy(obj,duration+2f);
         }
         catch(Exception ex){
             if(obj)Destroy(obj);
@@ -246,129 +202,219 @@ internal sealed class SmokeWake : MonoBehaviour
         }
     }
 
-    internal static SmokeWake Begin(Transform outlet,float radius, bool hasLip, Vector3 mouth,Vector3 direction)
+    // Diameter is specified in real seconds while opacity is specified
+    // in fractions of each random lifetime. Evaluate both at the same
+    // sub-frame age. One bulk upload per layer avoids per-puff Emit calls.
+    struct Mark {
+        internal Vector3 origin, offset, scatter;
+        internal float born, life, size, gain, spin;
+        internal uint seed;
+    }
+    sealed class Layer {
+        static ParticleSystem.Particle[] buffer=new ParticleSystem.Particle[512];
+        readonly ParticleSystem ps;
+        readonly bool ribbon;
+        readonly Color tint;
+        readonly int capacity;
+        Mark[] points=new Mark[256];
+        internal int count;
+
+        internal Layer(Transform anchor,bool trail,int max){
+            ribbon=trail;
+            capacity=max;
+            tint=Tint(trail?trailSource:puffSource);
+            ps=SystemFor(anchor,trail,max);
+            if(!trail){
+                // R9 and RAM-45 both stretch fresh puffs along their velocity.
+                // Feed only the residual plume velocity here. As drag settles
+                // the puff returns to its ordinary diameter without a swap.
+                var r=ps.GetComponent<ParticleSystemRenderer>();
+                r.renderMode=puffSource.renderMode;
+                r.lengthScale=puffSource.lengthScale;
+                r.velocityScale=puffSource.velocityScale;
+                r.freeformStretching=puffSource.freeformStretching;
+                r.rotateWithStretchDirection=puffSource.rotateWithStretchDirection;
+                r.cameraVelocityScale=puffSource.cameraVelocityScale;
+                r.pivot=puffSource.pivot;
+            }
+            // This also keeps Unity from re-integrating our analytic drag.
+            ps.Play(false);
+            ps.Pause(false);
+        }
+        internal void Add(Mark m){
+            if(count>=capacity)return;
+            if(count==points.Length)Array.Resize(ref points,Math.Min(capacity,points.Length*2));
+            points[count++]=m;
+        }
+        internal void Draw(float now,SmokeProfile shape){
+            if(count==0)return;
+            if(buffer.Length<count)Array.Resize(ref buffer,Mathf.NextPowerOfTwo(count));
+            int live=0;
+            for(int i=0;i<count;i++){
+                ref var m=ref points[i];
+                float age=Mathf.Max(0f,now-m.born);
+                if(age>=m.life)continue;
+                float size=m.size*(ribbon ? shape.Width(age) : SmokeProfile.Diameter(age));
+                float fade=ribbon ? shape.TrailAlpha(age) : SmokeProfile.PuffAlpha(age/m.life);
+                float decay=SmokeProfile.Remaining(age);
+                var c=tint;
+                c.a=m.gain*fade;
+                ref var p=ref buffer[live];
+                p.position=m.origin+m.offset*(1f-decay)+m.scatter*size;
+                p.velocity=m.offset*(SmokeProfile.Drag*decay);
+                p.startLifetime=m.life;
+                p.remainingLifetime=m.life-age;
+                p.startSize=size;
+                p.rotation=m.spin;
+                p.startColor=c;
+                p.randomSeed=m.seed;
+                if(live!=i)points[live]=m;
+                live++;
+            }
+            count=live;
+            // Preserve birth order through compaction. Replacing an expired
+            // point with the last one would fold a long ribbon back on itself.
+            ps.SetParticles(buffer,count);
+        }
+    }
+
+    SmokeProfile profile;
+    Layer puffs, trail;
+    Transform space;
+    Vector3 lip,axis,previous,prevAft;
+    uint noise;
+    float previousTime,changed,initialMist,initialTrail,last;
+    float untilMist,untilTrail,patchLeft,patchStrength,previousPath;
+    bool inside,lit,feeding,finished;
+
+    internal static SmokeWake Begin(Transform outlet,float radius,bool separating,bool hasLip,
+        Vector3 mouth,Vector3 direction,bool firstLight)
     {
-        var material=Stock();
-        BuildCurves();
+        LoadStock();
         var obj=new GameObject(Title){layer=outlet.gameObject.layer};
         try{
-            // Keep the emitter anchored to this launch in the floating origin.
-            // A spent or destroyed round can no longer move or clear old smoke.
             var datum=Datum.origin;
             if(!datum)throw new InvalidOperationException("Game origin unavailable");
             obj.transform.SetParent(datum,false);
             obj.transform.localPosition=datum.InverseTransformPoint(outlet.position);
-            var wake=obj.AddComponent<SmokeWake>();
-            wake.space=obj.transform;
-            wake.scale=radius>.13f?1.67f:radius>.07f?1f:.68f;
-            wake.spacing=.48f*wake.scale;
-            wake.jet=radius>.13f?98f:radius>.07f?82f:68f;
-            wake.noise=(uint)outlet.GetInstanceID()^0x6559ab27u;
-            wake.last=Time.time;
-            for(int i=0;i<4;i++)wake.mist[i]=Cloud(obj.transform,i,material);
-            wake.first=true;
-            // Stormguard uses its separate rear tube opening. Other rounds
-            // produce wash only on first actual ignition, including the cold TEL.
-            if(!hasLip && (radius>.13f || radius<.07f))Ground(outlet,radius>.13f ? 1.5f:.72f);
-            if(hasLip){
-                wake.inside=true;
-                wake.lip=mouth-obj.transform.localPosition;
-                wake.axis=direction;
-            }
-            return wake;
+            var w=obj.AddComponent<SmokeWake>();
+            w.profile=SmokeProfile.For(radius,separating);
+            w.space=obj.transform;
+            w.noise=unchecked((uint)outlet.GetInstanceID()^0x6559ab27u);
+            w.last=w.changed=Time.time;
+            w.puffs=new Layer(w.space,false,8192);
+            w.trail=new Layer(w.space,true,3072);
+            w.lit=true;
+            w.inside=hasLip;
+            w.lip=mouth-obj.transform.localPosition;
+            w.axis=direction;
+            // Stormguard has its own rear outlet. A restarted motor must
+            // never create another pad cloud.
+            if(firstLight && (radius>.13f || radius<.07f))
+                Ground(outlet,radius>.13f ? 1.5f:.72f);
+            return w;
         }
         catch{Destroy(obj);throw;}
     }
 
-    float Next(){
+    // Local noise never consumes a random number from game simulation.
+    float Random01(){
         noise=unchecked(1664525u*noise+1013904223u);
-        return ((noise>>8)*(2f/16777216f))-1f;
+        return (noise>>8)*(1f/16777216f);
     }
-    void Mark(Vector3 center,Vector3 aft,float lag,float gain,float density){
-        int slot=order[sample++ & 7];
-        // Slowly changing offsets give a soft twisted edge. Fine variation
-        // goes into the same plume. Don't borrow the game's random stream.
-        float w=arc/scale;
-        float wave=Mathf.Sin(w*.093f)+.45f*Mathf.Sin(w*.242f);
-        float breeze=1.45f*scale;
-        var offset=new Vector3(Next(),Next(),Next());
-        var crosswind=new Vector3(wave,.8f+.68f*Mathf.Sin(w*.12f),Mathf.Sin(w*.073f))*breeze;
-        // Sample the jet's motion inside this frame as well, otherwise
-        // low frame rates stamp a separate clump every render tick.
-        float v=jet*(.986f+.014f*Next())*Mathf.Clamp(.075f+2.1f*(gain-Glide),.075f,1f);
-        float remaining=Mathf.Exp(-lag*Drag);
-        var velocity=aft*v+crosswind+offset*(scale*1.6f);
-        center+=velocity*((1f-remaining)/Drag);
-        var parameters=new ParticleSystem.EmitParams();
-        parameters.position=center+(offset*.145f+new Vector3(wave,.45f*wave,-wave)*.061f)*scale;
-        parameters.velocity=velocity*remaining;
-        parameters.rotation=180f*Next();
-        parameters.angularVelocity=Next()*12f;
-        parameters.startSize=scale*(1f+wave*.031f+Next()*.125f)*(.84f+.16f*gain);
-        parameters.startColor=new Color(.97f,.975f,.985f,density*gain*(.9f+.1f*Next()));
-        mist[slot].Emit(parameters,1);
-        arc+=spacing;
+    float Strength(float t,bool ribbon) =>
+        SmokeProfile.Envelope(lit,t-changed,ribbon?initialTrail:initialMist,ribbon);
+
+    static float FreePath(Vector3 world,Vector3 rear) =>
+        Physics.Raycast(world,rear,out var hit,85f,PhysicsLayers.StaticsMask,QueryTriggerInteraction.Ignore)
+            ? hit.distance : 85f;
+
+    void Fill(bool ribbon,float span,float delta,Vector3 point,Vector3 aft,
+              float path,float push,ref float next){
+        if(span<=0f)return;
+        while(next<=span){
+            float fraction=next/span;
+            float born=previousTime+fraction*delta;
+            float envelope=Strength(born,ribbon);
+            Vector3 rear=Vector3.LerpUnclamped(prevAft,aft,fraction).normalized;
+            float free=Mathf.LerpUnclamped(previousPath,path,fraction);
+            var mark=new Mark{
+                born=born,origin=Vector3.LerpUnclamped(previous,point,fraction),
+                offset=rear*(SmokeProfile.SurfaceLimit(push,free)/SmokeProfile.Drag),
+                seed=noise|1u
+            };
+            if(ribbon){
+                mark.life=profile.Life;
+                mark.gain=envelope*(.6f+.4f*Random01());
+                mark.size=.7f+.3f*Random01();
+                // Keep even the transparent first sample as the feathered end.
+                trail.Add(mark);
+                next+=SmokeProfile.Segment;
+            }else{
+                if(patchLeft<=0f){
+                    patchStrength=Random01()<.24f ? .45f:1f;
+                    patchLeft=(18f+78f*Random01())*profile.Scale;
+                }
+                var side=Vector3.Cross(rear,Mathf.Abs(rear.y)<.9f ? Vector3.up : Vector3.right).normalized;
+                float a=Random01()*Mathf.PI*2f;
+                mark.scatter=(side*Mathf.Cos(a)+Vector3.Cross(side,rear)*Mathf.Sin(a))*(.16f*Mathf.Sqrt(Random01()));
+                mark.life=profile.Lifetime(Random01());
+                mark.gain=envelope*patchStrength*.85f*(.4f+.6f*Random01());
+                mark.size=profile.Scale*(.65f+.7f*Random01());
+                mark.spin=360f*Random01();
+                if(mark.gain>0f)puffs.Add(mark);
+                float step=profile.SpacingAt(Random01());
+                patchLeft-=step;
+                next+=step;
+            }
+        }
+        next-=span;
     }
-    internal void Break(){
-        if(feeding || inside){feeding=false;inside=false;first=false;}
-    }
-    internal void Feed(Vector3 world,Vector3 rear,float now,float strength,bool lit){
-        if(!space)return;
+
+    internal void Break(){ finished=true; }
+
+    internal bool Feed(Vector3 world,Vector3 rear,float now,bool burning,bool sustain){
+        if(!space || finished)return false;
         last=now;
         var point=space.InverseTransformPoint(world);
         var aft=space.InverseTransformDirection(rear);
         if(!feeding){
-            if(inside && Vector3.Dot(point-lip,axis)<0f)return;
-            previous=inside ? lip:point;
+            if(inside && Vector3.Dot(point-lip,axis)<0f)return true;
+            previous=inside?lip:point;
             prevAft=aft;
-            ignition=previousFeed=now;
-            untilNext=0;
-            sample=0;
-            arc=0;
-            light=lastValue=first ? .43f : Glide;
-            wasLit=true;
+            previousTime=now;
+            previousPath=FreePath(world,rear);
             feeding=true;
-            inside=false;
         }
-        if(lit!=wasLit){
-            ignition=previousFeed;
-            light=lastValue;
-            first=false;
-            wasLit=lit;
+        float dt=now-previousTime;
+        float distance=(point-previous).magnitude;
+        if(SmokeProfile.Gap(distance,dt) || (!lit && now-changed>=SmokeProfile.FadeOut+SmokeProfile.TraceSeconds)){
+            Break();
+            return false;
         }
-        float s=now-ignition;
-        float next=lit?Mathf.SmoothStep(light,strength,s/(first ? .29f : .56f))
-                      :Mathf.Lerp(Glide,light,Afterglow(s));
-        var delta=point-previous;
-        float distance=delta.magnitude;
-        float dt=Mathf.Max(0,now-previousFeed);
-        // Maintain coverage while the launcher is still moving slowly.
-        // Little fuel is represented by each mark in the first few metres.
-        float stream=distance+jet*dt*Mathf.Clamp(.075f+2.1f*(next-Glide),.075f,1f);
-        if(stream>.0001f){
-            // Do not draw a bridge through a discontinuity, a teleport or
-            // between real powered intervals. Interpolate along measured travel.
-            if(distance>Mathf.Min(1400f,60f+4000f*(now-previousFeed))){
-                Break();
-                return;
-            }
-            float step=untilNext;
-            float density=Mathf.Lerp(.24f,1f,Mathf.Clamp01(distance/stream*1.28f));
-            while(step<=stream){
-                float u=step/stream;
-                float power=Mathf.Lerp(lastValue,next,u);
-                Mark(previous+delta*u,Vector3.Lerp(prevAft,aft,u),dt*(1-u),power,density);
-                // Thinner and cheaper in glide. Keep the same distance phase on restart.
-                step+=spacing*Mathf.Lerp(1.62f,1f,Mathf.InverseLerp(Glide,.35f,power));
-            }
-            untilNext=step-stream;
+        if(dt<=0f)return true;
+        if(lit!=burning){
+            initialMist=Strength(previousTime,false);
+            initialTrail=Strength(previousTime,true);
+            changed=previousTime;
+            lit=burning;
         }
+        float path=FreePath(world,rear);
+        float push=profile.Push(distance/dt,sustain);
+        if(lit || previousTime-changed<SmokeProfile.FadeOut)
+            Fill(false,SmokeProfile.Span(distance,dt),dt,point,aft,path,push,ref untilMist);
+        Fill(true,distance,dt,point,aft,path,push,ref untilTrail);
         previous=point;
         prevAft=aft;
-        previousFeed=now;
-        lastValue=next;
+        previousPath=path;
+        previousTime=now;
+        return true;
     }
-    void Update(){
-        if(Time.time-last>20f)Destroy(gameObject);
+    void LateUpdate(){
+        float now=Time.time;
+        if(now-last>.4f)finished=true;
+        puffs.Draw(now,profile);
+        trail.Draw(now,profile);
+        if(finished && puffs.count==0 && trail.count==0)Destroy(gameObject);
     }
 }

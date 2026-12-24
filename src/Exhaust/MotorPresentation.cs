@@ -13,6 +13,8 @@ public sealed class MotorPresentation : MonoBehaviour
     [SerializeField] Missile missile;
     [SerializeField] Transform nozzle;
     [SerializeField] float radius;
+    // Flame-only gain on the cloned motor. Do not brighten the smoke material.
+    [SerializeField] internal float flameGain=1f;
     [SerializeField] int cool, first;
     [SerializeField] Renderer[] replaced;
     static readonly AccessTools.FieldRef<Missile,int> Stage=AccessTools.FieldRefAccess<Missile,int>("motorStage");
@@ -23,7 +25,7 @@ public sealed class MotorPresentation : MonoBehaviour
     int stoppedStage=-1;
     System.Collections.Generic.List<TrailEmitter> stopped;
     Vector3 lip,lipAxis;
-    bool hasLip,noCloud;
+    bool hasLip,noCloud,hadWake;
     int writerStage=-1;
     float brightness,hot,priorHot,priorLight,changed,offAt;
     bool lit,fading,failed;
@@ -136,11 +138,12 @@ public sealed class MotorPresentation : MonoBehaviour
                 return;
             }
             if(!wake){
-                wake=SmokeWake.Begin(nozzle,radius,hasLip,lip,lipAxis);
+                wake=SmokeWake.Begin(nozzle,radius,cool==SeparatingBooster,hasLip,lip,lipAxis,!hadWake);
+                hadWake=true;
                 hasLip=false;
             }
             SilenceStrip(stage);
-            wake.Feed(nozzle.position,-nozzle.forward,now,Mathf.Lerp(.78f,1f,hot),powered);
+            if(!wake.Feed(nozzle.position,-nozzle.forward,now,powered,stage>=cool && cool>=0))wake=null;
         }catch(Exception ex){
             Warn(ex);
             YieldToNative(stage,powered);
@@ -151,6 +154,7 @@ public sealed class MotorPresentation : MonoBehaviour
         flame?.Hide();
         if(wake)wake.Break();
         wake=null;
+        hadWake=hasLip=false;
         writerStage=stoppedStage=-1;
         stopped?.Clear();
         brightness=0;
@@ -200,7 +204,7 @@ public sealed class MotorPresentation : MonoBehaviour
                 brightness=Mathf.SmoothStep(priorLight,0f,(now-offAt)/.31f);
                 if(brightness<=0f){flame?.Hide();fading=false;current=-1;return;}
             }
-            flame?.Update(brightness,hot,Expansion(nozzle.position.GlobalY()));
+            flame?.Update(brightness*flameGain,hot,Expansion(nozzle.position.GlobalY()));
         }
         catch(Exception e){
             failed=true;
