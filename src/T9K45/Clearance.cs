@@ -21,13 +21,46 @@ internal static class Clearance
         return hit.collider.GetComponentInParent<Unit>()==target;
     }
 
-    internal static bool Rail(Transform cell,Unit target)
+    // Both fire hooks run synchronously on the simulation thread. Grow the
+    // shared buffer only if a crowded path could have truncated the results.
+    private static Collider[] contacts=new Collider[512];
+    private static bool FriendlyClear(Unit owner,Vector3 start,Vector3 target)
+    {
+        var hq=owner.NetworkHQ;
+        var offset=target-start;
+        float range=offset.magnitude;
+        if(!hq || range<=0f)return false;
+        var end=start+offset*(ClearancePolicy.PathLength(range)/range);
+        int count;
+        while((count=Physics.OverlapCapsuleNonAlloc(start,end,ClearancePolicy.QueryRadius,
+            contacts,PhysicsLayers.OnlySolid,QueryTriggerInteraction.Collide))==contacts.Length)
+            contacts=new Collider[contacts.Length*2];
+
+        bool clear=true;
+        for(int i=0;i<count;i++)
+        {
+            var hit=contacts[i];
+            // BulletSim resolves damageable parts directly. Some solid hull
+            // and building colliders instead belong to a parent Unit.
+            Unit unit=hit.TryGetComponent<IDamageable>(out var part) ? part.GetUnit() : null;
+            if(!unit)unit=hit.GetComponentInParent<Unit>();
+            if(!unit || unit==owner || unit.NetworkHQ!=hq ||
+               (unit is Missile round && round.owner==owner))continue;
+            clear=false;
+            break;
+        }
+        System.Array.Clear(contacts,0,count);
+        return clear;
+    }
+
+    internal static bool Rail(Unit owner,Transform cell,Unit target)
     {
         if(!cell || !target || target.disabled)return false;
         var start=cell.position;
         var distance=Vector3.Distance(start,target.transform.position);
         // Keep the game's 200 m forward clearance, but at the actual raised tube.
-        return Visible(start,target) && Clear(start,start+cell.forward*Mathf.Min(distance,200f),target);
+        return Visible(start,target) && Clear(start,start+cell.forward*Mathf.Min(distance,200f),target)
+            && FriendlyClear(owner,start,target.transform.position);
     }
 
     private static bool GunClear(Gun gun,T45Rig rig,Transform[] muzzles,float speed)
@@ -46,7 +79,9 @@ internal static class Clearance
         foreach(var muzzle in muzzles)
         {
             var start=muzzle.position;
-            if(!Visible(start,target) || !Clear(start,predicted,target))return false;
+            if(!Visible(start,target) || !Clear(start,predicted,target) ||
+               !FriendlyClear(rig.Unit,start,target.transform.position) ||
+               ((predicted-target.transform.position).sqrMagnitude>1f && !FriendlyClear(rig.Unit,start,predicted)))return false;
             // A straight cast to the elevated aim marker can miss a ridge
             // underneath it. Check the nominal BulletSim path as well.
             if(!ClearArc(start,muzzle.forward,inherited,speed,gun.info,predicted,target))return false;

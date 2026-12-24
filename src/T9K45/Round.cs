@@ -19,7 +19,7 @@ internal static class Round
     internal const float GameThrust = 36775f;
     internal const float Casing = 25f;
     internal const float Dart = 40f;
-    // Nuclear Option applies one coefficient to both lift and drag.
+    // Fin area affects both lift and drag. The drag curve is independent.
     // Keep the coast loading of the previous 102 kg in-game body.
     internal const float CoastAreaScale = Dart / 102f;
     internal const float ArmDelay = 0.7f;
@@ -49,7 +49,7 @@ internal static class Round
             var round = prefab.GetComponent<Missile>();
             var seeker = prefab.GetComponent<SARHSeeker>();
             def.unitName = def.code = "RAM-57";
-            def.description = "High velocity command guided missile capable of intercepting aircraft and incoming missiles at ranges of up to 30km";
+            def.description = "Thunderclap guides this command missile by radar out to 30 km. It coasts if jamming or beam-on chaff breaks the track and can resume guidance on the same target.";
             def.unitPrefab = prefab;
             def.length = Length;
             def.width = def.height = 0.233345f;
@@ -95,6 +95,7 @@ internal static class Round
             if (prefab.GetComponents<MissileSeeker>().Length != 1)
                 throw new InvalidOperationException("Unexpected additional RAM-57 seeker");
             ConfigureMotor(round);
+            NativeAccess.Set(round,"dragCurve",LocalStormguard.RoundDrag.Ram57((AnimationCurve)NativeAccess.Get(round,"dragCurve")));
             info.maxSpeed = round.GetTopSpeed(0f, 0f);
             var collider = prefab.GetComponent<CapsuleCollider>();
             collider.direction = 2;

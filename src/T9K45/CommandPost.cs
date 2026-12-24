@@ -7,6 +7,10 @@ namespace LocalT9K45;
 // game waypoints. The aircraft's HQ track alone cannot support a command.
 internal sealed class CommandPost
 {
+    // 0.9.5 balance. Keep the previous optical command channel for later
+    // experiments, without subscribing it or using it for a launch or update.
+    // Gun selection and the native optical detector are independent.
+    internal static readonly bool OpticalGuidance = false;
     internal const int Targets = 4;
     internal const int Pair = 2;
     private readonly T45Rig rig;
@@ -22,19 +26,43 @@ internal sealed class CommandPost
         internal int count;
         internal Link link;
         internal Vector3 origin, point, velocity;
+        internal float steady;
         internal double updated = -1, observed = -1;
         internal GlobalPosition lastFix;
-        internal bool obscured;
+        private readonly CommandPost post;
+        private double disputed = -1;
+        internal bool obscured { get; private set; }
+        internal Track(CommandPost owner) => post=owner;
+        private LocalStormguard.StockMeter meter;
         internal void Chaff(RadarChaff cloud)
         {
-            // Treat the game's chaff event as a disputed panel return until
-            // the next vehicle detection. Both rounds share the same report.
-            if (cloud && link==Link.Panel) obscured=true;
+            if(!target || !post.Alive || link!=Link.Panel || obscured)return;
+            LocalStormguard.Countermeasures.AddChaff(ref meter,post.Antenna.position,target,cloud,post.Search);
+        }
+        internal void Drain()
+        {
+            if(meter.Level<=0)return;
+            bool blocked=meter.OverLimit;
+            meter.Drain(Time.fixedDeltaTime);
+            if(meter.OverLimit){
+                if(!obscured)post.panel.Report(target,false);
+                obscured=true;
+            }else if(obscured && blocked){
+                // Reports received while obscured, including this tick,
+                // cannot re-establish the panel track.
+                disputed=Time.fixedTimeAsDouble;
+                post.panel.Report(target,false);
+            }
+        }
+        internal void Confirm()
+        {
+            if(!meter.OverLimit && Time.fixedTimeAsDouble>disputed)obscured=false;
         }
         internal void Clear()
         {
             if(target)target.onAddRadarChaff-=Chaff;
-            target=null; link=Link.None; updated=observed=-1; obscured=false;
+            meter=default; steady=0f;
+            target=null; link=Link.None; updated=observed=disputed=-1; obscured=false;
         }
     }
 
@@ -76,21 +104,21 @@ internal sealed class CommandPost
         this.rig=rig;
         radar=new Returns(rig.Search);
         panel=new Returns(rig.Search,false);
-        optic=new Returns(rig.Optical);
+        if(OpticalGuidance)optic=new Returns(rig.Optical);
         rig.Search.onDetectTarget+=Fresh;
-        for(int i=0;i<tracks.Length;i++) tracks[i]=new Track();
+        for(int i=0;i<tracks.Length;i++) tracks[i]=new Track(this);
     }
     private void Fresh(Unit unit)
     {
         if(panel.Has(unit))
-            foreach(var t in tracks)if(t.target==unit)t.obscured=false;
+            foreach(var t in tracks)if(t.target==unit)t.Confirm();
     }
     internal void Close()
     {
         closed=true;
         if(rig.Search)rig.Search.onDetectTarget-=Fresh;
         foreach(var t in tracks)t.Clear();
-        radar.Release(); optic.Release(); panel.Release();
+        radar.Release(); optic?.Release(); panel.Release();
     }
     internal bool Alive => !closed && rig && rig.Unit && !rig.Unit.disabled && rig.Unit.LocalSim;
     internal Radar Search => rig.Search;
@@ -160,7 +188,7 @@ internal sealed class CommandPost
             if(Visible(rig.Search.GetScanPoint(),target.transform,sector,true))return Link.Panel;
             panel.Report(target,false);
         }
-        if((opticalTrack==null || opticalTrack.target==target) && optic.Has(target))
+        if(OpticalGuidance && (opticalTrack==null || opticalTrack.target==target) && optic.Has(target))
         {
             if(ThermalSight.InRange(rig.Optical,target) &&
                Visible(rig.Optical.GetScanPoint(),target.transform,sector))return Link.Optical;
@@ -216,6 +244,8 @@ internal sealed class CommandPost
     {
         if (t.updated==Time.fixedTimeAsDouble)return;
         t.updated=Time.fixedTimeAsDouble;
+        // Multiple rounds can share this track. Only advance once per tick.
+        t.Drain();
         t.link=Source(t.target,true);
         if(t.link==Link.Optical)opticalTrack=t;
         else if(opticalTrack==t)opticalTrack=null;
@@ -237,7 +267,12 @@ internal sealed class CommandPost
         float phase=(t.target.GetInstanceID() & 1023) + Time.fixedTime*.55f;
         var drift=sensor.right*Mathf.Sin(phase)+sensor.up*Mathf.Sin(phase*1.37f);
         t.point=t.target.transform.position + drift*(.00048f*offset.magnitude);
-        t.velocity=t.target.rb ? t.target.rb.linearVelocity : Vector3.zero;
+        var observed=t.target.rb ? t.target.rb.linearVelocity : Vector3.zero;
+        // A rapidly changing report makes a long sideways projection swing
+        // back and forth. Reduce only the extra prediction on that channel.
+        t.steady=t.observed<0 ? 1f : CommandCurve.Confidence(t.steady,
+            (observed-t.velocity).magnitude,(float)(t.updated-t.observed));
+        t.velocity=observed;
         t.observed=t.updated;
         t.lastFix=t.point.ToGlobalPosition();
     }
@@ -260,16 +295,32 @@ internal sealed class CommandPost
         Vector3 line=t.point-t.origin;
         float length=line.magnitude;
         if(length<.01f)return Link.None;
-        float along=Vector3.Dot(m.transform.position-t.origin,line/length);
-        float marker=Mathf.Clamp01((along+Mathf.Max(400f,m.speed*.75f))/length);
+        var axis=line/length;
+        float along=Vector3.Dot(m.transform.position-t.origin,axis);
+        float lateral=t.velocity.x*axis.z-t.velocity.z*axis.x;
+        float weight=t.target is Aircraft ? CommandCurve.Weight(lateral,t.steady) : 0f;
+        bool shape=weight>0f && length>10000f;
+        float seconds=shape ? CommandCurve.Preview(length,weight) : .75f;
+        float preview=Mathf.Max(400f,m.speed*seconds);
+        float marker=Mathf.Clamp01((along+preview)/length);
         var waypoint=Vector3.Lerp(t.origin,t.point,marker).ToGlobalPosition();
+        // Keep the observation shared, the path per round. Shape the moving
+        // marker only on longer aircraft flights. The gun, incoming weapons
+        // and short shots keep their original direct response.
+        if(shape)
+        {
+            float outward=Vector3.Dot(t.velocity,axis);
+            CommandCurve.Shape(length,line.y,marker,outward,weight,out float rise,out float advance);
+            var across=t.velocity-axis*outward;
+            waypoint+=new Vector3(across.x*advance,rise,across.z*advance);
+        }
         // The stock steering controller lags a sliding waypoint on a crossing
         // run. Fade in the game's built-in lead on that waypoint as the round
         // closes. Both inputs are the vehicle's same imperfect observation.
         var blend=Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.45f,.75f,marker));
         if(blend>0f)
             waypoint+=TargetCalc.GetLeadVector(waypoint,m.GlobalPosition(),t.velocity*marker,
-                                                m.rb.linearVelocity,1f)*blend;
+                                                m.rb.linearVelocity,Mathf.Max(1f,seconds+.25f))*blend;
         m.SetAimpoint(waypoint,t.velocity);
         return t.link;
     }

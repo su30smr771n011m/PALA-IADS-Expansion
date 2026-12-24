@@ -63,7 +63,8 @@ internal static class Stations
                 ally.NetworkHQ == owner.NetworkHQ && !(ally is Missile);
             float missileScore = 0f;
             if (!ground && (!close || settling) && Available(missile) &&
-                (___manual || !LocalStormguard.StrikeReport.Pending(owner,targetCandidate)) &&
+                (___manual || (!LocalStormguard.StrikeReport.Pending(owner,targetCandidate) &&
+                    !LocalStormguard.RelayCoordination.Full(owner,targetCandidate))) &&
                 d >= missile.WeaponInfo.targetRequirements.minRange && rig.Commands != null && rig.Commands.CanAssign(targetCandidate,false,out var assigned))
             {
                 settling &= assigned == 0;
@@ -139,7 +140,7 @@ internal static class Stations
             // Native partial resupply does not rewind the launch index.
             int cell=Mathf.Clamp(12-__instance.ammo,0,11);
             if(!LaunchChoice.Allow(owner,target))return false;
-            if(!Clearance.Rail(___launchTransforms[cell],target)){
+            if(!Clearance.Rail(owner,___launchTransforms[cell],target)){
                 return false;
             }
             Next(__instance) = cell;

@@ -76,12 +76,19 @@ public sealed class CommandReceiver : MissileSeeker
 
     private void Guide()
     {
-        // A destroyed endpoint cannot come back. Release only its reservation.
-        // A living endpoint in cover keeps the slot for reacquisition.
-        if(!targetUnit || targetUnit.disabled ||
+        // targetUnit retains the assignment even when SetTarget(null) hides
+        // the live lock during a jam. Only losing the unit ends the flight.
+        if(!targetUnit || targetUnit.disabled || !targetUnit.gameObject.activeInHierarchy ||
            (targetUnit.NetworkHQ && missile.NetworkHQ && targetUnit.NetworkHQ==missile.NetworkHQ))
-            targetUnit=null;
-        if(slot!=null && (!post.Alive || !targetUnit))
+        {
+            BurstReason="invalid target";
+            Register(null);
+            missile.SetTarget(null);
+            missile.NetworkseekerMode=Missile.SeekerMode.activeSearch;
+            LocalStormguard.FlightEnd.Cancel(missile);
+            return;
+        }
+        if(slot!=null && !post.Alive)
         {
             post.Free(slot);
             slot=null; post=null;
@@ -96,7 +103,8 @@ public sealed class CommandReceiver : MissileSeeker
         }
         // A remembered command still drives the aim point. It does not
         // advertise a current lock to the HQ database or count as radar support.
-        bool live=channel==CommandPost.Link.Panel || channel==CommandPost.Link.Optical;
+        bool live=channel==CommandPost.Link.Panel ||
+                  (CommandPost.OpticalGuidance && channel==CommandPost.Link.Optical);
         missile.SetTarget(live ? targetUnit : null);
         var mode=live?Missile.SeekerMode.activeLock:Missile.SeekerMode.activeSearch;
         if(missile.seekerMode!=mode)missile.NetworkseekerMode=mode;
@@ -109,11 +117,12 @@ public sealed class CommandReceiver : MissileSeeker
 
     public override void Seek()
     {
-        if(!initialized || missile.disabled)return;
+        if(!initialized || missile.disabled || !missile.LocalSim)return;
         float age=missile.timeSinceSpawn;
         if(age>Round.ArmDelay && !missile.IsArmed())missile.Arm();
         if(age>=1f && !missile.IsTangible())missile.SetTangible(true);
         Guide();
+        if(missile.disabled)return;
         // Support loss never arms or expires a round. A disconnected
         // projectile still has its own timer, proximity and native impact.
         if(age>=BatterySeconds)BurstReason="battery";

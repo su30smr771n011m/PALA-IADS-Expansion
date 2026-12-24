@@ -57,7 +57,7 @@ internal static class Vehicle
         // AeroSentry's secondary role, keeping our existing air priorities.
         def.roleIdentity = Engagement.VehicleRole(hull.roleIdentity, spaag.roleIdentity);
         def.unitName = "T9K45 Thunderclap";
-        def.description = "This mobile air defense unit carries an S-band search radar, twin 35mm autocannons and 12 RAM-57 missiles. Its K-band radar can guide 8 missiles against 4 targets simultaneously";
+        def.description = "Carries twelve RAM-57 missiles and twin 35 mm autocannons. The K-band radar guides up to eight missiles against four targets. Both weapons hold fire if a friendly crosses the firing line.";
         def.dontAutomaticallyAddToEncyclopedia = false;
         def.ShowInEncyclopedia = true;
         NativeAccess.Set(def, "disabled", false, typeof(UnitDefinition));
