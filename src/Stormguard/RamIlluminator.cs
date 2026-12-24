@@ -15,7 +15,9 @@ internal abstract class RamIlluminator:MonoBehaviour
     protected static readonly HashSet<RamIlluminator> radars=new();
     const float Fresh=1.10f;
     // Capture only the position and motion reported by a native return.
-    protected readonly List<(Unit target,float until,GlobalPosition position,Vector3 velocity)> reports=new();
+    // Store the scan time itself. Undoing a rounded expiry time can
+    // turn a same-tick return into a return just after clearance.
+    protected readonly List<(Unit target,float observed,GlobalPosition position,Vector3 velocity)> reports=new();
     protected readonly List<(Missile round,Unit target)> committed=new();
 
     protected void Register(){
@@ -38,13 +40,21 @@ internal abstract class RamIlluminator:MonoBehaviour
     {
         if(!Covers(t))return;
         for(int i=reports.Count-1;i>=0;i--)
-            if(reports[i].target==t || reports[i].until<=Time.time)reports.RemoveAt(i);
-        reports.Add((t,Time.time+Fresh,t.GlobalPosition(),t.rb?t.rb.linearVelocity:Vector3.zero));
+            if(reports[i].target==t || reports[i].observed+Fresh<=Time.time)reports.RemoveAt(i);
+        reports.Add((t,Time.time,t.GlobalPosition(),t.rb?t.rb.linearVelocity:Vector3.zero));
+    }
+    internal void MissedUnderEcm(Unit target)
+    {
+        // Discard the cached return only on the panel that actually missed.
+        for(int i=reports.Count-1;i>=0;i--)
+            if(reports[i].target==target)reports.RemoveAt(i);
+        // A missed scan invalidates this return only. It adds no receiver
+        // interference and cannot postpone channel release.
     }
     protected void Expire()
     {
         for(int i=reports.Count-1;i>=0;--i)
-            if(reports[i].until<=Time.time || !Hostile(reports[i].target,Vehicle))reports.RemoveAt(i);
+            if(reports[i].observed+Fresh<=Time.time || !Hostile(reports[i].target,Vehicle))reports.RemoveAt(i);
         for(int i=committed.Count-1;i>=0;--i)
             if(!committed[i].round || committed[i].round.disabled || !Hostile(committed[i].target,Vehicle) ||
                !committed[i].round.TryGetComponent<HeavySeeker>(out var guide) || !guide.Supporting)
@@ -69,9 +79,9 @@ internal abstract class RamIlluminator:MonoBehaviour
         pos=default;velocity=default;when=0;
         if(!Covers(t))return false;
         foreach(var r in reports){
-            if(r.target!=t || r.until<=Time.time)continue;
+            if(r.target!=t || r.observed+Fresh<=Time.time)continue;
             if(!TargetCalc.LineOfSight(Face,t.transform,10f))return false;
-            pos=r.position;velocity=r.velocity;when=r.until-Fresh;
+            pos=r.position;velocity=r.velocity;when=r.observed;
             return true;
         }
         return false;
@@ -104,7 +114,7 @@ internal abstract class RamIlluminator:MonoBehaviour
         float best=0;
         foreach(var r in reports)
         {
-            if(r.target==old || r.until<=Time.time || !Covers(r.target))continue;
+            if(r.target==old || r.observed+Fresh<=Time.time || !Covers(r.target))continue;
             var offset=r.position-origin;
             float forward=Vector3.Dot(course,offset.normalized);
             if(forward<=best || !gate.AcceptOther(missing,offset.magnitude,forward))continue;

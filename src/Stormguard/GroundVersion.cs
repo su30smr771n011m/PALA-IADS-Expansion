@@ -7,7 +7,13 @@ namespace LocalStormguard;
 [HarmonyPatch(typeof(Application), "version", MethodType.Getter)]
 internal static class GroundVersion
 {
-    private const string Tag = "_pala-iads-0.9.1";
+    private const string Tag = "_pala-iads-"+Plugin.Version;
+
+    internal static byte Parts => (byte)(
+        (Loaded(Plugin.Id,Plugin.Version)?1:0) |
+        (Loaded("com.rvaleworks.pala.sites",Plugin.Version)?2:0) |
+        (Loaded("local.t9k45",Plugin.Version)?4:0) |
+        (Loaded("local.c75.stormguard.cargo","1.0.0")?8:0));
 
     private static bool Loaded(string id, string version) =>
         Chainloader.PluginInfos.TryGetValue(id, out var entry) &&
@@ -20,8 +26,8 @@ internal static class GroundVersion
         if (__result.Contains(Tag)) return;
         __result += Tag;
         // Incomplete installs should not look identical to a full pack in Steam lobbies.
-        if (!Loaded("com.rvaleworks.pala.sites", "0.9.1")) __result += "-nosites";
-        if (!Loaded("local.t9k45", "0.9.1")) __result += "-no45";
+        if (!Loaded("com.rvaleworks.pala.sites", Plugin.Version)) __result += "-nosites";
+        if (!Loaded("local.t9k45", Plugin.Version)) __result += "-no45";
         if (!Loaded("local.c75.stormguard.cargo", "1.0.0")) __result += "-nocargo";
     }
 }

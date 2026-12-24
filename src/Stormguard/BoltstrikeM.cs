@@ -34,7 +34,7 @@ internal static partial class Stormguard
                 def.name=def.jsonKey=ModernKey;
                 def.code="T9K41M";
                 def.unitName="T9K41M Boltstrike-M";
-                def.description="The Boltstrike-M combines a new search radar and infrared sight with 16 vertical-launch RAM-45M missiles, allowing it to engage multiple aerial targets at ranges of up to 17km";
+                def.description="Boltstrike-M combines search radar and an infrared sight with sixteen vertical-launch RAM-45Ms. Each missile needs its target within 60° either side of the radar panel.";
                 // Packed footprint and raised height. The C-75 uses the folded height.
                 def.length=8.90f;
                 def.width=3.83f;
@@ -184,7 +184,7 @@ internal static partial class Stormguard
         def.unitName=def.code="RAM-45M";
         def.ShowInEncyclopedia=true;
         def.dontAutomaticallyAddToEncyclopedia=false;
-        def.description="Vertically launched missile carried by the Boltstrike-M, effective against aerial targets at ranges of up to 17km";
+        def.description="A vertical-launch missile for Boltstrike-M. Its radar panel must cover the target during guidance. Effective out to 17 km.";
         var clone=def.unitPrefab=Object.Instantiate(donor.unitPrefab,parent,false);
         clone.name=UpgradedRound;
         var round=clone.GetComponent<Missile>();

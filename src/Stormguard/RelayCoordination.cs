@@ -8,7 +8,7 @@ namespace LocalStormguard;
 // The native MSV subscribes searchForRadar turrets by replacing their radar.
 // The PALA turrets must keep their own sensors, station choice, aim and launch
 // gates. Share just their intentions and confirmed departures through Relay.
-internal static class RelayCoordination
+public static class RelayCoordination
 {
     private const float LinkRange = 300f; // Turret.SearchForRadar
     internal const float Fresh = 4f;        // TrackingInfo.Observed
@@ -167,6 +167,27 @@ internal static class RelayCoordination
         return true;
     }
 
+    // Only completed departures count. Always remember the firing unit's
+    // own shots. Access to a peer's shots depends on a live common Relay now.
+    public static bool Full(Unit owner, Unit target, Missile except = null)
+    {
+        if (!(target is Aircraft) || !target || target.disabled || !Shooter(owner)) return false;
+        try {
+            return Boards.TryGetValue(owner.NetworkHQ,out var b) && b.AtLimit(owner,target,except);
+        } catch(System.Exception error) { Fault(error); return false; }
+    }
+
+    // Borrow only the bearing of an already observed report. This deliberately
+    // does not touch Turret.target, native attack scores or the launch cap.
+    internal static bool SupportPoint(GroundVehicle owner, out GlobalPosition point)
+    {
+        point = default;
+        if (!Shooter(owner)) return false;
+        try {
+            return Boards.TryGetValue(owner.NetworkHQ,out var board) && board.Look(owner,out point);
+        } catch(System.Exception error) { Fault(error); return false; }
+    }
+
     private sealed class Board
     {
         private readonly List<(Turret head, Unit target, float until)> aims = new();
@@ -184,7 +205,7 @@ internal static class RelayCoordination
             for (int i = shots.Count - 1; i >= 0; i--)
             {
                 var s = shots[i];
-                if (now < s.born || now >= s.born + Fresh || !s.round || s.round.disabled ||
+                if (now < s.born || !s.round || s.round.disabled ||
                     !s.round.isActiveAndEnabled || !s.round.owner || s.round.owner.disabled)
                     shots.RemoveAt(i);
             }
@@ -202,6 +223,7 @@ internal static class RelayCoordination
         internal void Launched(Missile round)
         {
             Trim();
+            for(int i=0;i<shots.Count;i++) if(shots[i].round==round)return;
             shots.Add((round, Time.timeSinceLevelLoad));
             Launches++;
         }
@@ -209,8 +231,49 @@ internal static class RelayCoordination
         private static bool Peer(Unit owner, Unit other) =>
             other && other != owner && owner.NetworkHQ == other.NetworkHQ && Shooter(other) && CommonCabin(owner,other);
 
-        private static bool Live(Missile round,Unit candidate) =>
-            round.targetID==candidate.persistentID && round.targetID.TryGetUnit(out var target) && target==candidate;
+        private static bool Live(Missile round,Unit candidate)
+        {
+            if (!candidate || candidate.disabled || round.targetID != candidate.persistentID ||
+                !round.targetID.TryGetUnit(out var target) || target != candidate) return false;
+            // A command or SARH loss clears targetID or enters activeSearch.
+            // RAM-68 keeps the original ID even while searching from memory.
+            if (candidate is Aircraft && round.TryGetComponent<WardErGuidance>(out var ward))
+                return ward.Tracking;
+            return !(candidate is Aircraft) || round.seekerMode!=Missile.SeekerMode.activeSearch;
+        }
+
+        internal bool Look(Unit owner,out GlobalPosition point)
+        {
+            point = default;
+            Trim();
+            // Prefer the last departure. Never turn a peer's shot into a
+            // local task, or a connected link into a new sensor observation.
+            for (int i=shots.Count-1;i>=0;--i) {
+                var m=shots[i].round;
+                if (m.owner!=owner || m.NetworkHQ!=owner.NetworkHQ || !m.LocalSim ||
+                    !m.TryGetComponent<WardErGuidance>(out var guide) || !guide.LinkLive ||
+                    guide.Mode!=WardErGuidance.TrackMode.Datalink || m.targetID.NotValid ||
+                    !owner.NetworkHQ.trackingDatabase.TryGetValue(m.targetID,out var report) ||
+                    report==null || !report.Observed() || !report.TryGetUnit(out var contact) ||
+                    !contact || contact.disabled || contact.NetworkHQ==owner.NetworkHQ ||
+                    contact.persistentID!=m.targetID) continue;
+                point=report.lastKnownPosition;
+                return true;
+            }
+            return false;
+        }
+
+        internal bool AtLimit(Unit owner,Unit candidate,Missile except)
+        {
+            Trim();
+            int count=0;
+            foreach(var s in shots) {
+                if(s.round==except || !Live(s.round,candidate))continue;
+                if((s.round.owner==owner || Peer(owner,s.round.owner)) &&
+                    BalanceRules.Full(candidate is Aircraft,++count))return true;
+            }
+            return false;
+        }
 
         // Keep the first tick unconditional. Afterwards a distant incoming
         // weapon needs an actual peer lock, with a full observed-contact
@@ -237,8 +300,9 @@ internal static class RelayCoordination
                     return true;
             }
             foreach (var s in shots)
-                if (Live(s.round,candidate) && (!incoming || Time.timeSinceLevelLoad < s.born + Decision ||
-                    Confirmed(owner,incoming,s.round)) && Peer(owner,s.round.owner)) return true;
+                if (Live(s.round,candidate) && (!incoming || (Time.timeSinceLevelLoad < s.born + Fresh &&
+                    (Time.timeSinceLevelLoad < s.born + Decision || Confirmed(owner,incoming,s.round)))) &&
+                    Peer(owner,s.round.owner)) return true;
             return false;
         }
 
@@ -248,7 +312,8 @@ internal static class RelayCoordination
             int count = 0;
             foreach (var s in shots)
             {
-                if (!Live(s.round,candidate) || !Peer(owner,s.round.owner)) continue;
+                if (Time.timeSinceLevelLoad >= s.born + Fresh ||
+                    !Live(s.round,candidate) || !Peer(owner,s.round.owner)) continue;
                 // Stagger simultaneous attempts for one controller tick.
                 // Beyond it, defer only if peers have met the game's own
                 // demand for this contact, for at most one observation window.
@@ -259,7 +324,7 @@ internal static class RelayCoordination
                     // CombatAI.LookForMissileTargets floors demand, minimum one.
                     if (++count >= Mathf.FloorToInt(info.CalcAttacksNeeded(candidate))) return true;
                 }
-                else if (++count >= info.CalcAttacksNeeded(candidate)) return true;
+                else if (candidate is not Aircraft && ++count >= info.CalcAttacksNeeded(candidate)) return true;
             }
             return false;
         }
@@ -278,7 +343,7 @@ internal static class RelayCoordination
             if (___manual || ___stowed || !Shooter(___attachedUnit)) return true;
             // The mixed 45 station applies this to the missile score alone.
             if (___attachedUnit.definition.jsonKey!="local_t9k45" &&
-                StrikeReport.Pending(___attachedUnit,targetCandidate))return false;
+                (StrikeReport.Pending(___attachedUnit,targetCandidate) || Full(___attachedUnit,targetCandidate)))return false;
             try {
                 __state = LinkedContact(___attachedUnit,targetCandidate,out var board) &&
                     board.Covered(___attachedUnit,targetCandidate);
@@ -322,7 +387,7 @@ internal static class RelayCoordination
         {
             if (!__instance || !Shooter(__instance.owner)) return;
             try {
-                if (FindRelay(__instance.owner)) Boards.GetOrCreateValue(__instance.owner.NetworkHQ).Launched(__instance);
+                Boards.GetOrCreateValue(__instance.owner.NetworkHQ).Launched(__instance);
             } catch (System.Exception e) { Fault(e); }
         }
     }
@@ -339,7 +404,7 @@ internal static class RelayCoordination
                 var head = __instance.GetTurret();
                 if (!head || head.GetAttachedUnit() != owner || head.GetTarget() != target || Manual(head) ||
                     Stowed(head) || !head.isActiveAndEnabled) return true;
-                if (!StrikeReport.Pending(owner,target) &&
+                if (!Full(owner,target) && !StrikeReport.Pending(owner,target) &&
                     (!LinkedContact(owner,target,out var board) || !board.Hold(owner,target,__instance.WeaponInfo))) return true;
                 Holds++;
                 return false;

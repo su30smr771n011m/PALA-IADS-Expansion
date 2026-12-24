@@ -249,7 +249,7 @@ internal static class RoundPlumes
             Expand(wash,.31f,2.1f,1.55f,true);
             // Broader edges hit and roll along the terrain. No terrain decal
             // or flat ground assumption, even on a raised pad.
-            var skirt=Burst(flame.transform,"RAM-97 ground roll",.012f,.26f,86f,10.4f,16.8f,137f,48f,14.4f,.155f);
+            var skirt=Burst(flame.transform,"RAM-97 ground roll",.012f,.26f,86f,10.4f,16.8f,137f,48f,12f,.155f);
             skirt.transform.localRotation=wash.transform.localRotation;
             skirt.transform.localPosition=aft*1.15f;
             Expand(skirt,.29f,2.12f,1.4f,true);

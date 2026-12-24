@@ -12,18 +12,19 @@ using UnityEngine;
 namespace LocalStormguard;
 
 [BepInIncompatibility("com.vks.grounddefence")]
-[BepInPlugin("local.stormguard.transport.provider", "PALA IADS Expansion", "0.9.1")]
+[BepInPlugin("local.stormguard.transport.provider", "PALA IADS Expansion", "0.9.7")]
 public sealed class Plugin : BaseUnityPlugin
 {
 	public const string Id = "local.stormguard.transport.provider";
 
-	public const string Version = "0.9.1";
+	public const string Version = "0.9.7";
 
 	internal static ManualLogSource Log;
 
 	private GameObject templates;
 
 	private float nextRegistration;
+    internal static Plugin Instance;
 
 	private bool registrationFailed;
 
@@ -32,6 +33,7 @@ public sealed class Plugin : BaseUnityPlugin
 	private void Awake()
 	{
 		Log = base.Logger;
+        Instance = this;
 		base.transform.root.gameObject.hideFlags = HideFlags.HideAndDontSave;
 		UnityEngine.Object.DontDestroyOnLoad(base.transform.root.gameObject);
 		WardMotorNetwork.Register(NetworkManagerNuclearOption.i);
@@ -41,11 +43,18 @@ public sealed class Plugin : BaseUnityPlugin
 
 	private void Update()
 	{
-		if (registrationFailed || Time.unscaledTime < nextRegistration)
+		PackJoin.Tick();
+        if (registrationFailed || Time.unscaledTime < nextRegistration)
 		{
 			return;
 		}
 		nextRegistration = Time.unscaledTime + 1f;
+		RegisterPack();
+    }
+
+    internal void RegisterPack()
+    {
+        if (registrationFailed) return;
 		Encyclopedia e = Encyclopedia.i;
 		if (!(e != null) || e.IndexLookup == null || Encyclopedia.Lookup == null || !e.vehicles.Any((VehicleDefinition d) => d != null && d.jsonKey == "RadarSAM1" && d.unitPrefab != null) || !e.missiles.Any((MissileDefinition d) => d != null && d.jsonKey == "AAM2" && d.unitPrefab != null) || !e.missiles.Any((MissileDefinition d) => d != null && d.jsonKey == "SAM_Radar1" && d.unitPrefab != null))
 		{
@@ -62,6 +71,8 @@ public sealed class Plugin : BaseUnityPlugin
             Stormguard.EnsureRegistered(e, templates.transform, base.Logger);
             Stormguard.RegisterSupport(e, templates.transform);
             Stormguard.RegisterHeavy(e, templates.transform);
+            PalaCatalog.Collect(e);
+            PalaCatalog.Register(e);
         }
         catch(Exception ex)
         {
@@ -104,4 +115,3 @@ public sealed class Plugin : BaseUnityPlugin
 		}
 	}
 }
-

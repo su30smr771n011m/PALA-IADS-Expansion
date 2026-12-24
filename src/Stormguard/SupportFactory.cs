@@ -111,8 +111,8 @@ internal static partial class Stormguard
         d.code=scan?"T9K43":"T9K44";
         d.unitName=scan?"T9K43 Watchtower":"T9K44 Relay";
         d.description=scan
-          ?"This long range air defense radar carries a folding low frequency array on a tracked chassis. It can provide target information to nearby SAM batteries."
-          :"Mobile command post capable of directing nearby SAM launchers and coordinating fire between PALA air defense vehicles.";
+          ?"Watchtower reports contacts every four seconds. It can cue a Stormguard launch with reduced accuracy. It cannot illuminate targets. Terrain and ground clutter limit detection."
+          :"Shares missile assignments between nearby PALA launchers and lets Turntable and Lookout pass a target between them.";
         d.length=Definition.length;
         d.width=scan?4.375f:Definition.width;
         d.height=scan?4.079f:4.432f; // The travel envelope, including the side guards.
@@ -176,10 +176,17 @@ internal static partial class Stormguard
                 rig.Panel=panel.gameObject.AddComponent<BoxCollider>();
                 SetDamageRenderers(panel,upper.Where(r=>r.transform.IsChildOf(rig.Art.Rotor)));
                 SetDamageRenderers(mount,upper.Where(r=>!r.transform.IsChildOf(rig.Art.Rotor)));
-                // Only change the private clone's search scale. Leave the native
-                // return, terrain, clutter, warning and sharing paths in charge.
+                // shared registers a guidance provider with FactionHQ. Turning it
+                // off preserves both the search and the normal faction contact.
+                NativeAccess.Set(sensor,"shared",false);
+                NativeAccess.Set(sensor,"checkInterval",BalanceRules.ScanSeconds);
+                NativeAccess.Set(sensor,"alertCheckInterval",BalanceRules.ScanSeconds);
                 var rp=sensor.RadarParameters;
-                rp.maxRange=80000f;
+                // RadarCheck submits jobs out to twice this value. The actual
+                // per-target return is computed by SearchReturns below that cap.
+                rp.maxRange=BalanceRules.WatchLimit*.5f;
+                rp.minSignal=.5f;
+                rp.clutterFactor*=BalanceRules.Clutter;
                 sensor.RadarParameters=rp;
                 sensor.GetScanPoint().localPosition=Vector3.zero;
                 EmptyArray(sensor,"rotators");

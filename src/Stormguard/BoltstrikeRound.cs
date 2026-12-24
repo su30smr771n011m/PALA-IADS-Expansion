@@ -93,6 +93,24 @@ internal static class BoltstrikeIllumination
     }
 }
 
+// Test the sector before even the native 0.2 s cached tracking return.
+// A turn away invokes stock search, memory and loss handling. Other SARH
+// rounds, including vanilla RAM-45s, retain their own detection path.
+[HarmonyPatch(typeof(SARHSeeker),"GetTrackingStrength")]
+internal static class BoltstrikeSector
+{
+    static bool Prefix(Missile ___missile, Radar ___radarSource, Unit targetUnit,
+        ref float ___trackingStrength,ref float __result)
+    {
+        if(!___missile || !___missile.LocalSim || !___missile.definition ||
+           ___missile.definition.jsonKey!=Stormguard.UpgradedRound)return true;
+        if(___radarSource && ___radarSource.GetAttachedUnit()==___missile.owner &&
+           ___radarSource.TryGetComponent<ModernArray>(out var array) && array.Covers(targetUnit))return true;
+        ___trackingStrength=__result=0f;
+        return false;
+    }
+}
+
 // Turret.FixedUpdate calls ChooseTarget(false) after Fire even when no round
 // left. Defer only that call. Periodic scans and target losses still run.
 [HarmonyPatch(typeof(Turret),"ChooseTarget")]

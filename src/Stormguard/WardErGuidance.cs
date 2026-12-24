@@ -48,7 +48,20 @@ internal sealed class WardErGuidance : MonoBehaviour
 	private Vector3 filteredOmega;
 
 
-	private Vector3 searchCourse;
+	private Vector3 errorDirection;
+	private bool establishedForward;
+	private GlobalPosition launchFix;
+	private bool haveLaunchFix, launchWarning;
+	private float launchError;
+	internal float LastError { get; private set; }
+	internal bool WarningOnly { get; private set; }
+	internal string ExitReason { get; private set; }
+	internal string RadarGate { get; private set; }
+	internal bool Tracking => initialized && Mode != TrackMode.Lost &&
+		(Mode == TrackMode.Launch || Mode == TrackMode.Radar || Mode == TrackMode.Datalink ||
+		 (LinkLive && !haveEstimate && missile.timeSinceSpawn < 1.2f) ||
+		 (LinkLive && haveCue && WarningOnly && !everLocked &&
+		  BalanceRules.WatchReservation(Time.timeSinceLevelLoad-lastCueTime, link.InTransit)));
 
 	private float lastObservation;
 
@@ -71,24 +84,12 @@ internal sealed class WardErGuidance : MonoBehaviour
 	private bool haveRadar;
 
 	private bool lofting;
-	// A one-shot animation envelope for the transition out of the initial
-	// climb. The seeker, game turn clamps and reserve motor are unchanged.
-	private float arcStart, arcWeight, arcProgress;
-	private static readonly AnimationCurve Crest = new AnimationCurve(
-		new Keyframe(0f, 12f, -50f, -50f),
-		new Keyframe(.10f, 6.2f, -34f, -34f),
-		new Keyframe(.27f, 0f, -15f, -15f),
-		new Keyframe(.47f, -4f, -22f, -22f),
-		new Keyframe(.69f, -11f, -36f, -36f),
-		new Keyframe(1f, -25f, -36f, -36f));
-
 	private bool everLocked;
 
 	private bool proxyBound;
 
 	private bool preciseEstimate;
 
-	private bool holdingCourse;
 	private float maskedUntil;
 
 	private float lastAssimilationTime;
@@ -130,6 +131,9 @@ internal sealed class WardErGuidance : MonoBehaviour
 	internal bool Cleared { get; private set; }
 
 	internal float RequestedG { get; private set; }
+	internal float ArcSeconds { get; private set; }
+	internal float ClimbDegrees { get; private set; }
+	internal float TurnError { get; private set; }
 
 	internal float TrackAge => Time.timeSinceLevelLoad - lastObservation;
 
@@ -153,7 +157,7 @@ internal sealed class WardErGuidance : MonoBehaviour
 	{
 		get
 		{
-			if (HasEstimate && !holdingCourse)
+			if (HasEstimate)
 			{
 				return Vector3.Dot(estimate - missile.GlobalPosition(), missile.rb.linearVelocity) > 0f;
 			}
@@ -191,13 +195,18 @@ internal sealed class WardErGuidance : MonoBehaviour
 		initialized = true;
 		Cleared = (haveEstimate = (haveCue = (haveRadar = (everLocked = false))));
 		lofting = true;
-		arcWeight = arcStart = arcProgress = 0f;
 		lockTime = 0f;
 		nextCue = (nextRadar = 0f);
 		lastObservation = (lastCueTime = (lastRadarTime = -1000f));
 		lastAssimilationTime = -1000f;
 		maskedUntil = -1000f;
-		holdingCourse = (preciseEstimate = false);
+		preciseEstimate = establishedForward = haveLaunchFix = WarningOnly = false;
+		LastError = 0f;
+		ExitReason = null;
+		RadarGate = "launch";
+		// A fixed bearing per round. No changes to Unity's global random state.
+		var angle = (unchecked((uint)missile.GetInstanceID() * 2654435761u) >> 8) * (2f * Mathf.PI / 16777216f);
+		errorDirection = new Vector3(Mathf.Cos(angle),0f,Mathf.Sin(angle));
 		Mode = TrackMode.Launch;
 		NativePosition(seeker)=launchOrigin035+missile.transform.forward*10000f;
 		NativeVelocity(seeker)=Vector3.zero;
@@ -216,22 +225,16 @@ internal sealed class WardErGuidance : MonoBehaviour
 		float fixedDeltaTime = Time.fixedDeltaTime;
 		float timeSinceLevelLoad = Time.timeSinceLevelLoad;
 		float timeSinceSpawn = missile.timeSinceSpawn;
-		if (timeSinceSpawn >= 120f || Mode == TrackMode.Lost)
+		if (timeSinceSpawn >= WardErPolicy.GuidanceLifeSeconds)
 		{
-			Retire();
+			Retire("lifetime");
 			return;
-		}
-		if ((object)target != null && (target == null || target.disabled ||
-		    target.persistentID != designatedTarget ||
-		    (missile.NetworkHQ && target.NetworkHQ == missile.NetworkHQ)))
-		{
-			ReleaseTarget();
 		}
 		if (!Cleared)
 		{
 			Vector3 lhs = missile.GlobalPosition() - launchOrigin035 - launchVelocity * timeSinceSpawn;
 			Vector3 vector = launchRotation035 * Vector3.forward;
-			Cleared = Vector3.Dot(lhs, vector) >= 4.95f;
+			Cleared = Vector3.Dot(lhs, vector) >= WardErPolicy.TubeClearanceTravel;
 			if (!Cleared)
 			{
 				missile.SetAimpoint(missile.GlobalPosition() + vector * 10000f, Vector3.zero);
@@ -239,6 +242,12 @@ internal sealed class WardErGuidance : MonoBehaviour
 			}
 			Guiding(seeker) = true;
 			missile.DeployFins();
+		}
+		if (!target || target.disabled || !target.isActiveAndEnabled || target.persistentID != designatedTarget ||
+		    (missile.NetworkHQ && target.NetworkHQ == missile.NetworkHQ))
+		{
+			Retire("target-invalid");
+			return;
 		}
 		if (!Armed(seeker) && timeSinceSpawn >= 0.7f)
 		{
@@ -260,6 +269,15 @@ internal sealed class WardErGuidance : MonoBehaviour
 		}
 		bool visible=CanObserve(timeSinceLevelLoad);
 		if (visible) ReadDatalink(timeSinceLevelLoad, initial: false);
+		else RadarGate="below-floor";
+		// If the link dropped before the first packet, keep the launcher's
+		// recorded aim point after the same one second delay. Never read truth.
+		if (!haveEstimate && haveLaunchFix && timeSinceSpawn >= 1f)
+		{
+			LastError=launchError;
+			WarningOnly=launchWarning;
+			Accept(launchFix, Vector3.zero, timeSinceLevelLoad - timeSinceSpawn, false);
+		}
 		Range = (haveEstimate ? (estimate - missile.GlobalPosition()).magnitude : float.MaxValue);
 		NativeRange(seeker) = Range;
 		if (visible && timeSinceLevelLoad >= nextRadar && target && target.persistentID==designatedTarget &&
@@ -270,9 +288,12 @@ internal sealed class WardErGuidance : MonoBehaviour
 			// if the INS estimate lags behind the observed motion.
 			var delta=target.GlobalPosition()-missile.GlobalPosition();
 			bool inside=delta.sqrMagnitude<=WardErPolicy.RadarRange*WardErPolicy.RadarRange &&
-			    Vector3.Dot(delta.normalized,missile.transform.forward)>=.5f && !holdingCourse;
+			    Vector3.Dot(delta.normalized,missile.transform.forward)>=.5f;
 			float num = inside ? RadarReturn(seeker):0f;
 			NativeReturn(seeker) = num;
+			RadarGate = !inside ? (delta.sqrMagnitude>WardErPolicy.RadarRange*WardErPolicy.RadarRange ?
+				"range" : "cone") : Jammed(seeker) ? "jammed" : num < 0f ? (target is IRadarReturn rr && rr.GetECMIntensity() > 0f ? "weak-with-ecm" : "obstructed-or-weak") :
+				num <= seeker.GetRadarParams().minSignal ? "signal" : "acquiring";
 			if (num > seeker.GetRadarParams().minSignal && !Jammed(seeker))
 			{
 				lockTime += 0.5f;
@@ -286,6 +307,7 @@ internal sealed class WardErGuidance : MonoBehaviour
 						float num2 = Mathf.Max(0.1f, timeSinceLevelLoad - lastRadarTime);
 						if ((globalPosition - (lastRadar + radarVelocity * num2)).magnitude > 5000f + 300f * num2 || Mathf.Abs(Vector3.Dot(vector3 - radarVelocity, normalized)) > 300f)
 						{
+							RadarGate = "discontinuity";
 							lockTime = 0f;
 							haveRadar = false;
 						}
@@ -300,6 +322,9 @@ internal sealed class WardErGuidance : MonoBehaviour
 					}
 					if (lockTime >= 0.75f)
 					{
+						RadarGate = "lock";
+						LastError=0f;
+						WarningOnly=false;
 						lastRadar = globalPosition;
 						lastRadarTime = timeSinceLevelLoad;
 						haveRadar = true;
@@ -353,6 +378,16 @@ internal sealed class WardErGuidance : MonoBehaviour
 		}
 		else
 		{
+			// Compare against the moving INS estimate even if no active return
+			// has ever been seen. Check before steering or reserve ignition.
+			var course = missile.rb.linearVelocity;
+			if (course.sqrMagnitude > 25f &&
+				WardErPolicy.Passed(Cleared, ref establishedForward,
+					Vector3.Dot((estimate-missile.GlobalPosition()).normalized,course.normalized)))
+			{
+				Retire(everLocked ? "passed" : "passed-before-lock");
+				return;
+			}
 			NativePosition(seeker) = estimate;
 			NativeVelocity(seeker) = estimateVelocity;
 			Steer(fixedDeltaTime, timeSinceSpawn);
@@ -362,8 +397,8 @@ internal sealed class WardErGuidance : MonoBehaviour
 
 	private bool CanObserve(float now)
 	{
-		if (target && !target.disabled && target.persistentID==designatedTarget && !holdingCourse &&
-			WardErPolicy.AboveFloor(target.radarAlt, (target.GlobalPosition()-launchOrigin035).magnitude))
+		if (target && !target.disabled && target.persistentID==designatedTarget &&
+			WardErPolicy.AboveFloor(target.radarAlt))
 			return true;
 		// Coast on the previous estimate. Ignore queued fixes and require
 		// a fresh observation after the same target comes back above cover.
@@ -397,7 +432,14 @@ internal sealed class WardErGuidance : MonoBehaviour
 			   value!=null && value.Observed() && value.lastSpottedTime>maskedUntil &&
 			   value.TryGetUnit(out var current) && current==target)
 			{
-				link.Queue(now,value.lastSpottedTime,value.lastKnownPosition);
+				bool warning = CueQuality.WarningOnly(value);
+				link.Queue(now,value.lastSpottedTime,value.lastKnownPosition,target.radarAlt,warning);
+				if(initial) {
+					haveLaunchFix=true;
+					launchWarning=warning;
+					launchError=WardErPolicy.LinkError(target.radarAlt,warning);
+					launchFix=value.lastKnownPosition+errorDirection*launchError;
+				}
 			}
 		}
 		if(!LinkLive || !link.Receive(now,out var fix) || !WardErPolicy.FreshCue(now,fix.time,lastCueTime))return;
@@ -407,8 +449,11 @@ internal sealed class WardErGuidance : MonoBehaviour
 		{
 			cueVelocity=fix.moving?fix.velocity:estimateVelocity;
 			LastDelivery=now;
-			LastPrediction=fix.position+cueVelocity*(now-fix.time);
-			Accept(LastPrediction,cueVelocity,lastCueTime,precision:false);
+			bool better=WarningOnly && !fix.warningOnly;
+			WarningOnly=fix.warningOnly;
+			LastError=fix.error;
+			LastPrediction=fix.position+cueVelocity*(now-fix.time)+errorDirection*LastError;
+			Accept(LastPrediction,cueVelocity,lastCueTime,precision:false,better:better);
 			Mode = TrackMode.Datalink;
 			if (!everLocked)
 			{
@@ -417,7 +462,7 @@ internal sealed class WardErGuidance : MonoBehaviour
 		}
 	}
 
-	private void Accept(GlobalPosition observation, Vector3 velocity, float now, bool precision)
+	private void Accept(GlobalPosition observation, Vector3 velocity, float now, bool precision, bool better=false)
 	{
 		float timeSinceLevelLoad = Time.timeSinceLevelLoad;
 		if (!precision && haveEstimate && now <= lastObservation)
@@ -434,7 +479,8 @@ internal sealed class WardErGuidance : MonoBehaviour
 		{
 			Vector3 vector = observation - estimate;
 			float num = Mathf.Max(0.1f, timeSinceLevelLoad - lastAssimilationTime);
-			float num2 = ((!precision && everLocked) ? 0.2f : 0.8f);
+			// Never carry a large cue offset into the first valid own return.
+			float num2 = (better || (precision && !preciseEstimate)) ? 1f : (!precision && everLocked) ? .2f : .8f;
 			estimate += vector * num2;
 			estimateVelocity = Vector3.Lerp(estimateVelocity, velocity, num2);
 			if (precision && preciseEstimate)
@@ -458,20 +504,6 @@ internal sealed class WardErGuidance : MonoBehaviour
 		float magnitude = vector.magnitude;
 		float num = Mathf.Max(missile.speed, 1f);
 		Vector3 vector2 = ((missile.rb.linearVelocity.sqrMagnitude > 25f) ? missile.rb.linearVelocity.normalized : missile.transform.forward);
-		if (WardErPolicy.HoldTerminalCourse(!lofting && everLocked, Vector3.Dot(vector, vector2)))
-		{
-			if (!holdingCourse)
-			{
-				searchCourse = vector2;
-			}
-			holdingCourse = true;
-			RequestedG = 0f;
-			TimeToTarget = float.PositiveInfinity;
-			filteredOmega = Vector3.zero;
-			missile.SetAimpoint(missile.GlobalPosition() + searchCourse * 10000f, estimateVelocity);
-			return;
-		}
-		holdingCourse = false;
 		if (magnitude < 0.01f)
 		{
 			RequestedG = 0f;
@@ -489,53 +521,37 @@ internal sealed class WardErGuidance : MonoBehaviour
 		float num5 = WardErPolicy.PnGain(num4);
 		float num6 = Mathf.InverseLerp(0.3f, 0.31f, age);
 		Vector3 vector4 = 6f * num5 * num6 * Vector3.Cross(filteredOmega, -vector3);
-		float num7 = Mathf.Asin(Mathf.Clamp(rhs.y, -1f, 1f)) * 57.29578f;
-		if (lofting && (num7 < -5f || filteredOmega.magnitude * 57.29578f > 1.35f || num4 < 6f || missile.GlobalPosition().y > 18000f))
+		// Use the same estimate in link, own radar and memory. A connected
+		// relay is not permission to read the aircraft's live position.
+		float seconds = WardErArc.Seconds(magnitude, num2, age);
+		Vector3 lead = (vector + estimateVelocity * Mathf.Min(seconds, WardErArc.MaxLead)).normalized;
+		if (lead.sqrMagnitude < .5f) lead = rhs;
+		float ground = Mathf.Sqrt(vector.x*vector.x + vector.z*vector.z);
+		float outward = (vector.x*estimateVelocity.x + vector.z*estimateVelocity.z) / Mathf.Max(ground,1f);
+		float forecast = estimate.y + estimateVelocity.y * Mathf.Min(seconds, 12f);
+		float climb = lofting ? WardErArc.Profile(seconds,ground,outward,num,age,forecast) : 0f;
+		if (climb <= 0f)
 		{
 			lofting = false;
-			if (num7 < -4f && num4 > 15f && Mode != TrackMode.InertialSearch)
-			{
-				arcStart = magnitude;
-				arcWeight = Mathf.InverseLerp(25000f, 48000f, arcStart);
-			}
 		}
-		if (lofting)
-		{
-			float num8 = Mathf.Asin(Mathf.Clamp(vector2.y, -1f, 1f)) * 57.29578f;
-			float num9 = Mathf.Max(40f, num7);
-			Vector3 normalized = Vector3.ProjectOnPlane(Vector3.up, vector2).normalized;
-			vector4 = Vector3.ProjectOnPlane(vector4, normalized) + normalized * ((num9 - num8) * 4f + 9.81f);
-		}
-		Vector3 normalized2 = (vector + estimateVelocity * Mathf.Min(num4, 10f)).normalized;
-		if (lofting)
-		{
-			float num10 = WardErPolicy.HeadingError(vector2.x, vector2.z, normalized2.x, normalized2.z);
-			Vector3 normalized3 = Vector3.Cross(Vector3.up, vector2).normalized;
-			vector4 += normalized3 * (Mathf.Sign(num10) * WardErPolicy.CourseCaptureAcceleration(num10));
-		}
-		else
-		{
-			float errorDegrees = Vector3.Angle(vector2, normalized2);
-			vector4 += Vector3.ProjectOnPlane(normalized2, vector2).normalized * WardErPolicy.CourseCaptureAcceleration(errorDegrees);
-		}
+		float elevation = Mathf.Asin(Mathf.Clamp(lead.y, -1f, 1f)) * Mathf.Rad2Deg;
+		climb = WardErArc.SafeClimb(climb,elevation,missile.GlobalPosition().y);
+		var axis = Vector3.Cross(lead, Vector3.up);
+		Vector3 wanted = climb > 0f && axis.sqrMagnitude > 1e-8f ? Quaternion.AngleAxis(climb,axis) * lead : lead;
+		float error = Vector3.Angle(vector2, wanted);
+		ArcSeconds = seconds;
+		ClimbDegrees = climb;
+		TurnError = error;
+		Vector3 pull = Vector3.ProjectOnPlane(wanted, vector2).normalized * WardErArc.Turn(num, error * Mathf.Deg2Rad, seconds);
+		// Proportional navigation takes over as the climb angle runs out.
+		float shape = WardErArc.Shaping(climb);
+		var terminal = (vector + estimateVelocity * Mathf.Min(num4,10f)).normalized;
+		var correction = Vector3.ProjectOnPlane(terminal,vector2).normalized *
+			WardErPolicy.CourseCaptureAcceleration(Vector3.Angle(vector2, terminal));
+		var steering = Vector3.Lerp(correction,pull * WardErArc.Capture(error),WardErArc.TurnMix(seconds,age));
+		vector4 = Vector3.Lerp(vector4 + steering, pull + Vector3.up * WardErPolicy.Gravity, shape);
 		vector4 = Vector3.ProjectOnPlane(vector4, vector2);
-		if (arcWeight > 0f)
-		{
-			// Progress may advance only once. A missing cue, a receding
-			// estimate or the end of the animation hands control back.
-			arcProgress = Mathf.Max(arcProgress, 1f - magnitude / arcStart);
-			if (num2 <= 0f || num4 < 5f || arcProgress >= .87f || Mode == TrackMode.InertialSearch)
-				arcWeight = 0f;
-			else
-			{
-				float mix = arcWeight * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.87f,.66f,arcProgress));
-				float pitch = Mathf.Asin(Mathf.Clamp(vector2.y, -1f, 1f)) * Mathf.Rad2Deg;
-				Vector3 up = Vector3.ProjectOnPlane(Vector3.up, vector2).normalized;
-				float visual = (Crest.Evaluate(arcProgress) - pitch) * 15f + 9.81f;
-				vector4 += up * (visual - Vector3.Dot(vector4, up)) * mix;
-			}
-		}
-		vector4 = Vector3.ClampMagnitude(vector4, 490.50003f);
+		vector4 = Vector3.ClampMagnitude(vector4, WardErArc.AccelerationLimit);
 		RequestedG = vector4.magnitude / 9.81f;
 		Vector3 normalized4 = (vector2 * num + vector4 * 0.45f).normalized;
 		missile.SetAimpoint(missile.GlobalPosition() + normalized4 * Mathf.Max(magnitude, 100f), estimateVelocity);
@@ -554,8 +570,7 @@ internal sealed class WardErGuidance : MonoBehaviour
 	{
 		if (initialized && !(missile == null) && !missile.disabled && missile.LocalSim && WardErPolicy.ShouldRetire(missile.timeSinceSpawn, missile.speed, missile.EngineOn()) && (!(missile.timeSinceSpawn < 120f) || !missile.TryGetComponent<WardMotor>(out var component) || !component.ProtectPendingReserve()))
 		{
-			Retire();
-			missile.Detonate(missile.rb.linearVelocity, hitArmor: false, hitTerrain: false);
+			Retire(missile.timeSinceSpawn >= WardErPolicy.GuidanceLifeSeconds ? "lifetime" : "slow");
 		}
 	}
 
@@ -599,10 +614,13 @@ internal sealed class WardErGuidance : MonoBehaviour
 		initialized = false;
 	}
 
-	private void Retire()
+	private void Retire(string reason)
 	{
+		if(Mode==TrackMode.Lost)return;
+		ExitReason = reason;
 		Mode = TrackMode.Lost;
 		TimeToTarget = float.PositiveInfinity;
 		ReleaseTarget();
+		FlightEnd.Cancel(missile);
 	}
 }

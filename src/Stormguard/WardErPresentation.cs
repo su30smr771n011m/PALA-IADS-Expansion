@@ -51,7 +51,11 @@ internal sealed class WardErPresentation : MonoBehaviour
 		var throat = new GameObject("RAM-68 aperture"){layer=missile.gameObject.layer}.transform;
 		throat.SetParent(transform,false);
 		throat.localPosition=Vector3.forward*.00277f;
-		if(Pala.Visual.MotorPresentation.Fit(missile,throat,.085f,missile.transform.Find("Effects")))return;
+		if(Pala.Visual.MotorPresentation.Fit(missile,throat,.085f,missile.transform.Find("Effects")))
+		{
+			missile.GetComponent<Pala.Visual.MotorPresentation>().flameGain=1.18f;
+			return;
+		}
 		float scale = num2 / 0.464f;
 		presentation.Envelope = Plume(transform, core: false, scale);
 		presentation.Core = Plume(transform, core: true, scale);

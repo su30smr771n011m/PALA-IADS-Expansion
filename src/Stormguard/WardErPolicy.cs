@@ -4,13 +4,19 @@ namespace LocalStormguard;
 
 internal static class WardErPolicy
 {
-	// Match CombatAI.AnalyzeTarget and the R9's 50 km opportunity curve.
-	// Measure from the launch site so the floor survives terminal closure.
-	internal const float FullRangeFloor = 500f;
+	internal const float Floor = 10f;
 	internal const float FullRange = 50000f;
-	internal static bool AboveFloor(float agl, float slant)
+	internal static bool AboveFloor(float agl) => agl >= Floor;
+	internal static float LinkError(float agl, bool warningOnly) =>
+		warningOnly ? 500f : 150f * Clamp((100f - agl) / (100f - Floor));
+
+	// Ejection and a first fix off the tail are not terminal crossings.
+	internal static bool Passed(bool clear, ref bool established, float forward)
 	{
-		return agl >= Math.Max(2f, FullRangeFloor * Math.Min(FullRange, slant) / FullRange);
+		if (!clear) return false;
+		if (established && forward <= 0f) return true;
+		if (forward > .5f) established = true;
+		return false;
 	}
 
 	internal sealed class ReserveGate
@@ -155,15 +161,6 @@ internal static class WardErPolicy
 				return now - lastRadarTime > 1f;
 			}
 			return true;
-		}
-		return false;
-	}
-
-	internal static bool HoldTerminalCourse(bool terminal, float alongTrack)
-	{
-		if (terminal)
-		{
-			return alongTrack <= 0f;
 		}
 		return false;
 	}

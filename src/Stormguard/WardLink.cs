@@ -38,20 +38,25 @@ internal sealed class WardLink
     internal struct Fix {
         public GlobalPosition position;
         public Vector3 velocity;
-        public float time;
+        public float time, error;
+        public bool warningOnly;
         public bool moving;
     }
     readonly Fix[] pending=new Fix[Size];
     int head,count;
+    internal bool InTransit => count>0;
     Fix last;
     bool prior;
     public void Clear(){head=count=0;prior=false;}
-    public void Queue(float now,float stamp,GlobalPosition position)
+    public void Queue(float now,float stamp,GlobalPosition position,float agl,bool warningOnly)
     {
         if(stamp>now || now-stamp>=4f || (prior && stamp<=last.time))return;
-        var fix=new Fix{position=position,time=stamp};
+        // Estimate velocity from unperturbed positions. A sensor handoff
+        // must not become an apparent acceleration of the contact.
+        var fix=new Fix{position=position,time=stamp,warningOnly=warningOnly,
+            error=WardErPolicy.LinkError(agl,warningOnly)};
         float dt=stamp-last.time;
-        if(prior && dt>=.05f && dt<=4f){
+        if(prior && dt>=.05f && dt<=BalanceRules.ScanSeconds+.15f){
             fix.moving=true;
             fix.velocity=Vector3.ClampMagnitude((position-last.position)/dt,3000f);
         }else if(prior && dt<.05f){

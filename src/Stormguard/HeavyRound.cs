@@ -23,11 +23,13 @@ internal static class HeavyRound
     {
         if (!parent || parent.gameObject.activeInHierarchy)
             throw new InvalidOperationException("RAM-97 requires an inactive template root.");
+        var ram45=enc.missiles.First(d=>d && d.jsonKey=="SAM_Radar1" && d.unitPrefab);
+        StockMeter.Tolerance=(float)NativeAccess.Get(ram45.unitPrefab.GetComponent<SARHSeeker>(),"jamTolerance");
         var donor = enc.missiles.First(d => d && d.jsonKey == "AAM2");
         var def = Object.Instantiate(donor);
         def.name = def.jsonKey = Key;
         def.unitName = def.code = Code;
-        def.description = "Long range semi-active radar homing missile carried by the T9K47. Requires Turntable illumination or short range support from Lookout.";
+        def.description = "Turntable or Lookout illuminates the target. After interference clears, guidance resumes on a fresh radar return. The radar can redirect the missile once before final approach.";
         def.bogeyName = "Missile";
         def.dontAutomaticallyAddToEncyclopedia = false;
         def.IsObstacle = false;
@@ -86,6 +88,7 @@ internal static class HeavyRound
         NativeAccess.Set(body, "gLimit", 24f);
         NativeAccess.Set(body, "maxTurnRate", 48f);
         NativeAccess.Set(body, "finArea", 0.9f);
+        NativeAccess.Set(body, "dragCurve", RoundDrag.Scale((AnimationCurve)NativeAccess.Get(body,"dragCurve"),BalanceRules.Drag97));
         NativeAccess.Set(body, "foldingFins", Array.Empty<Missile.FoldingFin>());
         foreach (var name in new[] { "armorProperties", "warhead", "PIDFactors", "proxyFuse" })
             NativeAccess.Set(body, name, NativeAccess.CopyManaged(NativeAccess.Get(body, name)));

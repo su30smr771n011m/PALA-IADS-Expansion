@@ -22,6 +22,7 @@ internal sealed class HeavyRig:RamIlluminator
     internal static readonly HashSet<SupportVehicle> Watchtowers=new();
     int previousAmmo=-1;
     float yaw,desired,nextLook;
+    internal TurntableNetwork Display;
     IdleSearch search;
     bool looking;
     internal bool Searching => !looking && Ready && Face;
@@ -41,18 +42,24 @@ internal sealed class HeavyRig:RamIlluminator
     void Activate()
     {
         live=true;
-        if(Sensor)Sensor.activated=false;
+        if(Sensor)
+        {
+            Display=new TurntableNetwork();
+            Sensor.activated=false;
+        }
         Draw(0,0);
     }
     void Silence(Unit u)
     {
         live=false;
+        Display=null;
         if(Sensor)Sensor.activated=false;
         StopReports();
         enabled=false;
     }
     void OnDestroy()
     {
+        Display=null;
         Remove();
         search?.Remove();
         if(!Vehicle)return;
@@ -124,12 +131,16 @@ internal sealed class HeavyRig:RamIlluminator
 
     internal void Draw(float fraction,float angle)
     {
+        if(!Art || !Art.Rotor)return;
         Phase=fraction; yaw=angle;
         previousAmmo=Loader ? Loader.ammo : 0;
         Art.Pose(fraction,angle,previousAmmo);
-        Art.Bounds(out var center,out var orientation,out var size);
-        Shape.transform.SetPositionAndRotation(transform.TransformPoint(center),transform.rotation*orientation);
-        Shape.size=size;
+        if(Shape)
+        {
+            Art.Bounds(out var center,out var orientation,out var size);
+            Shape.transform.SetPositionAndRotation(transform.TransformPoint(center),transform.rotation*orientation);
+            Shape.size=size;
+        }
         if(Face)
         {
             Face.localPosition=Art.Center;
@@ -166,6 +177,9 @@ internal sealed class HeavyRig:RamIlluminator
             if(p<Phase)p=Mathf.Max(p,Phase-Time.deltaTime/8f);
         }
         if(p!=Phase || a!=yaw || (Loader && Loader.ammo!=previousAmmo))Draw(p,a);
+        // Draw derives the damage box and scanner from the simulated pose.
+        // Apply remote yaw only to the mesh, after both calculations.
+        if(!preview && Sensor && Art.Rotor)Display?.Update(Vehicle,Art.Rotor,yaw);
     }
 
     static RamIlluminator Select(Unit owner,Unit target,bool released=false)
@@ -175,7 +189,6 @@ internal sealed class HeavyRig:RamIlluminator
            !owner.NetworkHQ.TryGetKnownPosition(target,out var pos))return null;
         var range=(pos-owner.GlobalPosition()).sqrMagnitude;
         if(range<HeavyRound.MinRange*HeavyRound.MinRange || range>HeavyRound.MaxRange*HeavyRound.MaxRange)return null;
-        if(HeavySeeker.Reserved(owner,target))return null;
         RamIlluminator selected=null;
         float nearest=300f*300f;
         foreach(var r in radars)

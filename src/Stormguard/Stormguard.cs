@@ -222,21 +222,8 @@ internal static partial class Stormguard
 
     private static bool modernFailed;
 
-    private static void Register(Encyclopedia encyclopedia, UnitDefinition definition)
-	{
-		if (Encyclopedia.Lookup.TryGetValue(definition.jsonKey, out var value) && value != definition)
-		{
-			throw new InvalidOperationException("Unit key is occupied: " + definition.jsonKey);
-		}
-		Encyclopedia.Lookup[definition.jsonKey] = definition;
-		int num = encyclopedia.IndexLookup.IndexOf(definition);
-		if (num < 0)
-		{
-			num = encyclopedia.IndexLookup.Count;
-			encyclopedia.IndexLookup.Add(definition);
-		}
-		((INetworkDefinition)definition).LookupIndex = num;
-	}
+    private static void Register(Encyclopedia encyclopedia, UnitDefinition definition) =>
+        PalaCatalog.Stage(definition);
 
 	private static void BuildWard(Transform parent)
 	{
@@ -258,7 +245,7 @@ internal static partial class Stormguard
 		vehicleDefinition.name = (vehicleDefinition.jsonKey = "vks_t9k42_stormguard");
 		vehicleDefinition.unitName = "T9K42 Stormguard";
 		vehicleDefinition.code = "T9K42";
-		vehicleDefinition.description = "Built on a lengthened Boltstrike chassis, this air defense vehicle can fire its 8 RAM-68 missiles while on the move";
+		vehicleDefinition.description = "Detects a 1 m² target at about 85 km and stealth aircraft at much shorter ranges. Can fire one of its 8 RAM-68 missiles every 4 seconds.";
 		vehicleDefinition.length = 10.0608f;
 		vehicleDefinition.width = 3.8228f;
 		vehicleDefinition.height = 5.15f;
@@ -352,7 +339,7 @@ internal static partial class Stormguard
 			componentInChildren.missile = Ward;
 			NativeAccess.Set(componentInChildren, "info", WeaponInfo);
 			NativeAccess.Set(componentInChildren, "ammo", 8);
-			NativeAccess.Set(componentInChildren, "fireInterval", 2f);
+			NativeAccess.Set(componentInChildren, "fireInterval", BalanceRules.StormInterval);
 			NativeAccess.Set(componentInChildren, "reloadTime", 30f);
 			NativeAccess.Set(componentInChildren, "ejectionVelocity", Vector3.zero);
 			NativeAccess.Set(componentInChildren, "launchParticles", null);
@@ -404,7 +391,8 @@ internal static partial class Stormguard
 				}
 			}
 			componentInChildren2.RadarParameters = (RadarParams)NativeAccess.CopyManaged(componentInChildren2.RadarParameters);
-			componentInChildren2.RadarParameters.maxRange = 85192f;
+			componentInChildren2.RadarParameters.maxRange = BalanceRules.Stormguard;
+			componentInChildren2.RadarParameters.minSignal = .5f;
 			component2.mass = 36000f;
 			component3.mass = 8000f;
 			SetDamageRenderers(component2, groups.Where((KeyValuePair<string, Transform> p) => p.Value.parent == prefab.transform).SelectMany((KeyValuePair<string, Transform> p) => p.Value.GetComponentsInChildren<Renderer>(includeInactive: true)));

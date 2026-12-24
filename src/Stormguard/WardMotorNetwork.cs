@@ -7,6 +7,7 @@ namespace LocalStormguard;
 internal static class WardMotorNetwork
 {
 	private static bool ready;
+	private static System.WeakReference<IMessageReceiver> receiver;
 
 	internal static void Initialize()
 	{
@@ -18,7 +19,7 @@ internal static class WardMotorNetwork
 				w.WriteSingle(m.HostAge);
 				w.WriteSingle(m.IgnitionAge);
 			};
-			Reader<WardMotorMessage>.Read = (NetworkReader r) => new WardMotorMessage
+			Reader<WardMotorMessage>.Read = r => r.BitLength - r.BitPosition != 96 ? default : new WardMotorMessage
 			{
 				MissileId = r.ReadUInt32(),
 				HostAge = r.ReadSingle(),
@@ -34,35 +35,37 @@ internal static class WardMotorNetwork
 		Initialize();
 		if (manager != null && manager.Client != null && manager.Client.MessageHandler != null)
 		{
-			((IMessageReceiver)manager.Client.MessageHandler).RegisterHandler((MessageDelegateWithPlayer<WardMotorMessage>)Receive, false);
+			IMessageReceiver current=manager.Client.MessageHandler;
+            if(receiver!=null && receiver.TryGetTarget(out var old) && old==current)return;
+            current.RegisterHandler<WardMotorMessage>(Receive,false);
+            receiver=new System.WeakReference<IMessageReceiver>(current);
 		}
 	}
 
 	internal static void Send(Missile missile, float ignitionAge)
 	{
 		NetworkManagerNuclearOption i = NetworkManagerNuclearOption.i;
-		if (!missile.LocalSim || !missile.IsServer || missile.Identity == null || i == null || i.Server == null || !i.Server.Active)
+		if (!missile || missile.disabled || !missile.LocalSim || !missile.IsServer || missile.Identity == null || i == null || i.Server == null || !i.Server.Active)
 		{
 			return;
 		}
-		bool flag = false;
-		foreach (INetworkPlayer observer in missile.Identity.observers)
+		// Snapshot only ready peers. SendToObservers would also include anyone
+		// still changing scenes when another observer is already ready.
+		using (AutoPool.TakeList<INetworkPlayer>(out var peers))
 		{
-			if (observer != null && observer != i.Server.LocalPlayer && observer.IsConnected && observer.IsAuthenticated && observer.SceneIsReady)
+			foreach (INetworkPlayer observer in missile.Identity.observers)
 			{
-				flag = true;
-				break;
+				if (observer != null && observer != i.Server.LocalPlayer && observer.IsConnected && observer.IsAuthenticated && observer.SceneIsReady)
+					peers.Add(observer);
 			}
-		}
-		if (flag)
-		{
+			if (peers.Count == 0) return;
 			Initialize();
-			i.Server.SendToObservers(missile.Identity, new WardMotorMessage
+			NetworkServer.SendToMany(peers, new WardMotorMessage
 			{
 				MissileId = missile.persistentID.Id,
 				HostAge = missile.timeSinceSpawn,
 				IgnitionAge = ignitionAge
-			}, excludeLocalPlayer: true, excludeOwner: false, Channel.Unreliable);
+			}, Channel.Unreliable);
 		}
 	}
 
@@ -81,7 +84,8 @@ internal static class WardMotorNetwork
 		{
 			if (missile.definition.jsonKey == "vks_ward_er" && m.IgnitionAge >= 14.9f && m.HostAge <= 121f)
 			{
-				missile.GetComponent<WardMotor>()?.ReceiveIgnition(m.HostAge - m.IgnitionAge);
+				var motor = missile.GetComponent<WardMotor>();
+				if (motor) motor.ReceiveIgnition(m.HostAge - m.IgnitionAge);
 			}
 
 		}

@@ -31,7 +31,7 @@ internal static class WardFactory
 		definition = UnityEngine.Object.Instantiate(missileDefinition);
 		definition.name = (definition.jsonKey = "vks_ward_er");
 		definition.unitName = (definition.code = "RAM-68");
-		definition.description = "Long range surface-to-air missile capable of engaging aerial targets at ranges of up to 50km using active radar homing";
+		definition.description = "RAM-68 follows delayed reports until its own radar locks. Below 10 m it predicts the last track. It can reacquire only its original target and self-destructs after passing the predicted position.";
 		definition.bogeyName = "Missile";
 		definition.dontAutomaticallyAddToEncyclopedia = false;
 		definition.IsObstacle = false;
@@ -67,7 +67,7 @@ internal static class WardFactory
 		info.massPerRound = 420f;
 		info.costPerRound = 1.5f;
 		info.maxSpeed = 1389f;
-		info.fireInterval = 2f;
+		info.fireInterval = BalanceRules.StormInterval;
 		info.muzzleVelocity = 0f;
 		info.missile = true;
 		info.gun = (info.bomb = (info.nuclear = (info.energy = (info.hideInDisplay = false))));
@@ -80,7 +80,7 @@ internal static class WardFactory
 		{
 			minRange = 926f,
 			maxRange = WardErPolicy.FullRange,
-			minAltitude = WardErPolicy.FullRangeFloor,
+			minAltitude = WardErPolicy.Floor,
 			maxAltitude = 18288f,
 			maxSpeed = 6173.333f,
 			minAlignment = -1f
@@ -187,7 +187,7 @@ internal static class WardFactory
 	{
 		Array array = (Array)NativeAccess.Get(missile, "motors");
 		Array array2 = Array.CreateInstance(array.GetType().GetElementType(), 3);
-		AnimationCurve value = CreateDragCurve(native, out var area);
+		AnimationCurve value = RoundDrag.Scale(CreateDragCurve(native, out var area), BalanceRules.Drag68);
 		NativeAccess.Set(missile, "finArea", area);
 		NativeAccess.Set(missile, "dragCurve", value);
 		for (int i = 0; i < 3; i++)

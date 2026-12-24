@@ -46,7 +46,7 @@ internal static partial class Stormguard
         d.code=fcr?"T9K46":"T9K47";
         d.unitName=fcr?"T9K46 Turntable":"T9K47 Quad Launcher";
         d.description=fcr
-          ?"Searches independently or follows Watchtower cues. Supports four simultaneous RAM-97 tracks, or six with a deployed Relay within 300 m."
+          ?"Detects a 1 m² target at about 230 km and guides RAM-97 missiles. Supports four simultaneous tracks, or six with a deployed Relay within 300 m."
           :"This tracked launcher carries four RAM-97 missiles. A Turntable or Lookout within 300 m must illuminate the target. A common Relay can transfer guidance between radars.";
         d.length=Definition.length;
         d.height=fcr?4.087f:5.232f;
@@ -95,7 +95,8 @@ internal static partial class Stormguard
                 NativeAccess.Set(sensor,"checkInterval",.75f);
                 NativeAccess.Set(sensor,"alertCheckInterval",.5f);
                 var rp=sensor.RadarParameters;
-                rp.maxRange=90000f;
+                rp.maxRange=BalanceRules.Turntable;
+                rp.minSignal=.5f;
                 sensor.RadarParameters=rp;
                 EmptyArray(sensor,"rotators");
                 sensor.activated=false;

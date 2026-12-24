@@ -11,10 +11,13 @@ internal sealed class StormguardRig : MonoBehaviour
 	public Radar Scanner;
 	private IdleSearch search;
 	private float idleAfter;
+	private float supportUntil, nextLook;
+	private GlobalPosition lastLook;
+	private bool supporting;
 	// The stock idle Turret turns off its update until a target appears.
 	internal bool Searching => isActiveAndEnabled && Turret && Turret.gameObject.activeInHierarchy &&
 		deployment>=.999f && Mount && Mount.hitPoints>0 && !Mount.IsDetached() &&
-		Time.time>=idleAfter && (!Vehicle.rb || Vehicle.rb.linearVelocity.sqrMagnitude<.25f);
+		!supporting && Time.time>=idleAfter && (!Vehicle.rb || Vehicle.rb.linearVelocity.sqrMagnitude<.25f);
 
 	public MissileLauncher Launcher;
 
@@ -128,6 +131,26 @@ internal sealed class StormguardRig : MonoBehaviour
 		}
 	}
 
+	// Idle scanning is independent of the native target selector. Once it has
+	// assigned the second round the selector can legitimately return null.
+	// Follow the report at ordinary search speed until another assignment,
+	// a stale report, or the handover to the missile's own sensor.
+	private bool SupportHeading(out float angle)
+	{
+		angle=0f;
+		if(Time.time>=supportUntil || deployment<.999f || !Mount || Mount.hitPoints<=0 ||
+		   Mount.IsDetached() || !Scanner || !Scanner.activated || !Scanner.IsOperational())return false;
+		if(Time.time>=nextLook)
+		{
+			nextLook=Time.time+.15f;
+			supporting=RelayCoordination.SupportPoint(Vehicle,out lastLook);
+		}
+		if(!supporting)return false;
+		var local=Turret.transform.parent.InverseTransformDirection(lastLook-Turret.transform.GlobalPosition());
+		angle=Mathf.Atan2(local.x,local.z)*Mathf.Rad2Deg;
+		return true;
+	}
+
 	private void FixedUpdate()
 	{
 		if (Vehicle == null || Vehicle.disabled || Turret == null || Launcher == null)
@@ -138,6 +161,8 @@ internal sealed class StormguardRig : MonoBehaviour
         // Never start a scan, traverse or deploy while the game owns the drop.
         if (Transporting)
         {
+            supporting=false;
+            nextLook=0f;
             Launcher.Safety = true;
             if (deployment != 0f)
             {
@@ -165,6 +190,11 @@ internal sealed class StormguardRig : MonoBehaviour
 		Launcher.Safety = !CanFire;
 		bool owned=IdleSearch.PlayerOrStowed(Turret);
 		if(holdingDeparture || flag || owned) idleAfter=Time.time+1f;
+		if(holdingDeparture || flag || owned || !flag2)
+		{
+			supporting=false;
+			nextLook=0f;
+		}
 		if (holdingDeparture)
 		{
 			HoldBearing();
@@ -172,8 +202,12 @@ internal sealed class StormguardRig : MonoBehaviour
 		else if (!flag && !owned)
 		{
 			float num2 = (flag2 ? (Mathf.Repeat(Traverse(Turret) + 30f * Time.fixedDeltaTime + 180f, 360f) - 180f) : Mathf.MoveTowardsAngle(Traverse(Turret), 0f, 130f * Time.fixedDeltaTime));
-			if(flag2 && search!=null && Searching && search.Heading(out float zone))
-				num2=Mathf.DeltaAngle(0f,Mathf.MoveTowardsAngle(Traverse(Turret),zone,30f*Time.fixedDeltaTime));
+			if(flag2)
+			{
+				supporting=SupportHeading(out float zone);
+				if(supporting || (search!=null && Searching && search.Heading(out zone)))
+					num2=Mathf.DeltaAngle(0f,Mathf.MoveTowardsAngle(Traverse(Turret),zone,30f*Time.fixedDeltaTime));
+			}
 			Traverse(Turret) = num2;
 			Turret.transform.localRotation = Quaternion.Euler(0f, num2, 0f);
 		}
@@ -258,6 +292,11 @@ internal sealed class StormguardRig : MonoBehaviour
 		if (!(missile == null) && !(missile.definition.jsonKey != "vks_ward_er"))
 		{
 			departing = missile;
+			if(Vehicle && Vehicle.IsServer && Vehicle.LocalSim)
+			{
+				supportUntil=Time.time+WardErPolicy.GuidanceLifeSeconds;
+				nextLook=0f;
+			}
             // The launch transform is exactly 2.5 m behind the open cap.
             missile.GetComponent<Pala.Visual.MotorPresentation>()?.SetLip(
                 missile.transform.position+missile.transform.forward*2.5f,missile.transform.forward);

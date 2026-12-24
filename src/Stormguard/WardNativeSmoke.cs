@@ -64,6 +64,7 @@ internal static class WardNativeSmoke
 			AgeDrift(component2, 0.8f);
 		}
 		ParticleSystemRenderer component3 = component2.GetComponent<ParticleSystemRenderer>();
+		if (path == "smokeParticles/smokeParticlesStart") Pala.Visual.SmokeWake.Shade(component3);
 		component3.enabled = true;
 		component3.forceRenderingOff = false;
 		component3.shadowCastingMode = ShadowCastingMode.Off;

@@ -126,9 +126,18 @@ internal sealed class ModernArray : MonoBehaviour
         DoorR.localRotation=Quaternion.Euler(0f,0f, angle);
     }
 
+    // Use the tracker's actual yaw (not the spinning search antenna).
+    // Elevation is independent of the ±60 degree horizontal sector.
+    internal bool Covers(Unit target)
+    {
+        if(!Ready || !Panel || !target || target.disabled)return false;
+        var offset=transform.InverseTransformDirection(target.transform.position-Panel.position);
+        return BalanceRules.InPanel(offset.x,offset.z);
+    }
+
     internal bool RequestLaunch(WeaponStation station,Unit target)
     {
-        if(!Ready || !target || target.disabled || !target.NetworkHQ || target.NetworkHQ==Vehicle.NetworkHQ ||
+        if(!Covers(target) || !target.NetworkHQ || target.NetworkHQ==Vehicle.NetworkHQ ||
            station!=Turret.GetWeaponStation() || target!=Turret.GetTarget() || !station.Ready() ||
            !Launcher || Launcher.ammo<=0 || !Launcher.IsAttached())return false;
         // This is a request for cover motion only. Every shot still has to pass

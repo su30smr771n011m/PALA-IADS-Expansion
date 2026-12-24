@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace LocalStormguard;
@@ -7,19 +6,6 @@ namespace LocalStormguard;
 // a live replacement. Memory uses only the last measured game report.
 internal sealed class HeavySeeker : MissileSeeker
 {
-    // A second radar must not turn one contact into two launches, or
-    // consume the very channel needed to pick up a shot during an outage.
-    static readonly HashSet<HeavySeeker> active=new();
-    internal static bool Reserved(Unit owner,Unit target,Missile except=null){
-        foreach(var guide in active){
-            if(!guide || !guide.Supporting || guide.targetUnit!=target)continue;
-            var shot=guide.missile;
-            if(!shot || shot==except || shot.disabled || !shot.owner)continue;
-            if(shot.owner==owner || RelayCoordination.Shared(owner,shot.owner))return true;
-        }
-        return false;
-    }
-
     RamIlluminator source,original;
     FactionHQ team;
     GlobalPosition launch,origin;
@@ -27,11 +13,13 @@ internal sealed class HeavySeeker : MissileSeeker
     HeavyLoft loft;
     Radar registered;
     HeavyRecovery recovery;
+    StockMeter meter;
     GlobalPosition last;
     Vector3 motion;
-    float sampleAt, nextCheck, missingSince, interrupted;
+    float sampleAt, nextCheck, missingSince;
     bool initialized,hasPoint,reported,linked;
     internal bool Supporting {get;private set;}
+    internal Unit AssignedTarget => Supporting && targetUnit && !targetUnit.disabled ? targetUnit : null;
     internal string Phase {get;private set;}="Launch";
 
     public override string GetSeekerType()=>"SARH";
@@ -51,7 +39,7 @@ internal sealed class HeavySeeker : MissileSeeker
             origin=original.Vehicle.GlobalPosition();
             coordinated=RelayCoordination.Routes(team,launch,origin,original.Vehicle);
         }
-        targetUnit=target;
+        Assign(target);
         missile.onDisableUnit+=Retire;
         missile.onJam+=Jammed;
         missile.DeployFins();
@@ -62,33 +50,34 @@ internal sealed class HeavySeeker : MissileSeeker
 
     void Jammed(Unit.JamEventArgs e)
     {
-        if(e.jammingUnit && Vector3.Angle(e.jammingUnit.transform.position-transform.position,transform.forward)<=48f)
-            Interrupt();
+        if(!initialized || !missile || !missile.LocalSim || !e.jammingUnit)return;
+        if(Vector3.Angle(e.jammingUnit.GlobalPosition()-missile.GlobalPosition(),transform.forward)<=48f)
+            meter.Jam(e.jamAmount);
     }
     void Chaff(RadarChaff chaff)
     {
-        if(chaff && targetUnit && linked)Interrupt();
+        if(!linked || !source || !missile || missile.targetID.NotValid ||
+           missile.seekerMode!=Missile.SeekerMode.activeLock)return;
+        Countermeasures.AddChaff(ref meter,transform.position,targetUnit,chaff,source.Sensor);
     }
-    void Interrupt()
+    // Keep one subscription through memory. Only an active lock counts chaff.
+    void Assign(Unit target)
     {
-        // Require a new observation after interference. Never re-use a
-        // pre-dropout report or treat a Watchtower cue as a lock.
-        interrupted=Time.time;
-        if(linked)Remember();
+        if(targetUnit)targetUnit.onAddRadarChaff-=Chaff;
+        targetUnit=target;
+        if(targetUnit)targetUnit.onAddRadarChaff+=Chaff;
     }
     void Unregister()
     {
         if(registered)registered.RemoveGuidedMissile(missile);
         registered=null;
         if(missile)missile.radar=null;
-        if(targetUnit)targetUnit.onAddRadarChaff-=Chaff;
         linked=false;
     }
     void Release()
     {
         Unregister();
         if(source)source.Release(missile);
-        active.Remove(this);
         Supporting=false;
     }
     void Retire(Unit unused)
@@ -96,6 +85,7 @@ internal sealed class HeavySeeker : MissileSeeker
         if(!initialized)return;
         initialized=false;
         Release();
+        Assign(null);
         if(missile){
             missile.onDisableUnit-=Retire;
             missile.onJam-=Jammed;
@@ -120,7 +110,7 @@ internal sealed class HeavySeeker : MissileSeeker
     {
         if(!next || !next.Vehicle || next.Vehicle.NetworkHQ!=team || recovery.Released ||
            !next.Sample(candidate,out var pos,out var vel,out float stamp) ||
-           (interrupted>0 && stamp<=interrupted))return false;
+           !recovery.CanRead(stamp,next!=source && coordinated))return false;
         var offset=pos+vel*Mathf.Max(0,Time.time-stamp)-missile.GlobalPosition();
         float forward=Vector3.Dot(missile.rb.linearVelocity.normalized,offset.normalized);
         if(alternate){
@@ -133,25 +123,28 @@ internal sealed class HeavySeeker : MissileSeeker
         if(!linked || next!=source){
             // Reserve first. A failed transfer cannot steal a slot or
             // unregister the previous radar while it still has a return.
-            if(Reserved(missile.owner,candidate,missile) || !next.Claim(missile,candidate))return false;
+            if((alternate || (hasPoint && !Supporting)) &&
+               RelayCoordination.Full(missile.owner,candidate,missile))return false;
+            if(!next.Claim(missile,candidate))return false;
             if(next!=source){
                 Unregister();
                 if(source)source.Release(missile);
                 source=next;
             }
             reported=false;
-            if(alternate)recovery.Change();
-            targetUnit=candidate;
+            if(alternate){
+                recovery.Change();
+                Assign(candidate);
+            }
+            recovery.Connected();
             registered=source.Sensor;
             registered.AddGuidedMissile(missile);
             missile.radar=registered;
-            targetUnit.onAddRadarChaff+=Chaff;
             missile.SetTarget(targetUnit);
             var part=targetUnit.GetRandomPart();
             missile.SetProxyFuse(part?part:targetUnit.transform,targetUnit.rb);
             missile.NetworkseekerMode=Missile.SeekerMode.activeLock;
             Supporting=linked=true;
-            active.Add(this);
             Phase="Track";
         }
         last=pos;motion=vel;sampleAt=stamp;hasPoint=true;
@@ -170,21 +163,36 @@ internal sealed class HeavySeeker : MissileSeeker
         float gap=Time.time-missingSince;
         if(Supporting && source && source!=original &&
            !RelayCoordination.Routes(team,launch,origin,source.Vehicle))Release();
-        if(gap<HeavyRecovery.Patience || recovery.Released)return;
+        if(recovery.Released || (!recovery.TargetDead && gap<HeavyRecovery.Patience))return;
         // A remembered position costs no channel after the short reservation.
         // Rejoining the same track still requires an available channel.
         if(Supporting)Release();
         if(source && recovery.MayChange(gap)){
             Unit other=source.Alternative(missile,targetUnit,recovery,gap);
-            if(other && UpdateTrack(other,true))return;
+            if(other && recovery.Blocked){
+                // A working panel may allocate one new contact during a long
+                // outage. Assignment does not grant a lock, copy a report or
+                // clear the meter. Still coast until a fresh return is usable.
+                if(!RelayCoordination.Full(missile.owner,other,missile)){
+                    recovery.Change();
+                    Assign(other);
+                    return;
+                }
+            }else if(other && UpdateTrack(other,true))return;
         }
-        if(!targetUnit || targetUnit.disabled)
-            recovery.GiveUp();
+        if(recovery.TargetDead)recovery.GiveUp();
     }
 
     public override void Seek()
     {
-        if(!initialized || !missile || missile.disabled)return;
+        if(!initialized || !missile || !missile.LocalSim || missile.disabled)return;
+        meter.Drain(Time.deltaTime);
+        bool panelBlocked=source && source.Sensor && source.Sensor.IsJammed();
+        bool blocked=meter.OverLimit || panelBlocked;
+        if(blocked!=recovery.Blocked || meter.OverLimit!=recovery.ReceiverBlocked){
+            recovery.Interference(meter.OverLimit,Time.time,panelBlocked);
+            nextCheck=Time.time;
+        }
         float age=missile.timeSinceSpawn;
         if(age>1.5f && !missile.IsArmed())missile.Arm();
         if(age>2f && !missile.IsTangible())missile.SetTangible(true);
@@ -194,11 +202,17 @@ internal sealed class HeavySeeker : MissileSeeker
         }
         // The ejected round is still occupying a channel. Keep the
         // sensor report current during the unpowered part of launch.
-        if(Time.time>=nextCheck){
+        if(!targetUnit || targetUnit.disabled || !targetUnit.isActiveAndEnabled){
+            // A confirmed kill has no recoverable track. Try the one allowed
+            // reassignment immediately, even inside the normal loss grace.
+            recovery.TargetDied();
+            Remember();
+        }else if(Time.time>=nextCheck || (!blocked && recovery.Interrupted)){
             nextCheck=Time.time+.1f;
-            if(!UpdateTrack(targetUnit,false))Remember();
+            if(meter.OverLimit || (panelBlocked && !coordinated) || !UpdateTrack(targetUnit,false))
+                Remember();
         }
-        if(age<=HeavyRound.Ignition)return;
+        if(age<=HeavyRound.Ignition && !recovery.Released)return;
         var point=last+motion*Mathf.Max(0,Time.time-sampleAt);
         var offset=point-missile.GlobalPosition();
         var velocity=missile.rb.linearVelocity;
@@ -209,12 +223,14 @@ internal sealed class HeavySeeker : MissileSeeker
             Phase=slow?"Slow":"Abandoned";
             Release();
             missile.SetTarget(null);
-            if(missile.IsArmed())missile.Detonate(velocity,false,false);
+            FlightEnd.Cancel(missile);
             return;
         }
         if(!hasPoint)return;
-        if(missile.IsArmed())point+=TargetCalc.GetLeadVector(point,missile.GlobalPosition(),motion,velocity,1f);
-        if(loft)point.y+=loft.Offset(age,offset.magnitude);
+        if(loft)loft.Advance(age,missile.GlobalPosition(),offset,motion,missile.speed);
+        if(missile.IsArmed())point+=TargetCalc.GetLeadVector(point,missile.GlobalPosition(),motion,velocity,
+                                                          loft ? loft.LeadLimit : 1f);
+        if(loft)point.y+=loft.Offset;
         missile.SetAimpoint(point,motion);
     }
 }
