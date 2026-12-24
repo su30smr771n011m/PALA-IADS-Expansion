@@ -14,29 +14,19 @@ using UnityEngine.UI;
 
 namespace Pala.Sites;
 
-[BepInPlugin("com.rvaleworks.pala.sites","PALA IADS · Sites","0.9.1")]
+[BepInPlugin("com.rvaleworks.pala.sites","PALA IADS · Sites","0.9.7")]
 public sealed class SitesPlugin : BaseUnityPlugin {
     Harmony hooks;
     readonly Surfaces surfaces=new();
     internal static BepInEx.Logging.ManualLogSource Log;
-    static string warning;
-    static float until;
-    internal static void Unseated(string why) {
-        warning=why==null?null:"Terrain fit skipped. "+why;
-        until=Time.unscaledTime+3;
-    }
-    void OnGUI(){
-        if(warning==null||Time.unscaledTime>until||!MissionEditor.i)return;
-        var width=Mathf.Min(Screen.width-12,Mathf.Max(400,GUI.skin.box.CalcSize(new GUIContent(warning)).x+38));
-        GUI.Box(new Rect((Screen.width-width)*.5f,Screen.height-83,width,36),warning);
-    }
+    internal static void Unseated(string why)=>SiteNotice.Skipped(why);
     void Awake() {
         Log=Logger;
         hooks=new Harmony("com.rvaleworks.pala.sites");
         hooks.PatchAll(typeof(SitesPlugin).Assembly);
     }
-    void LateUpdate() { surfaces.Update(); if(!MissionEditor.i)TreeSurvey.Release(); }
-    void OnDestroy(){surfaces.Clear();hooks?.UnpatchSelf();}
+    void LateUpdate() { surfaces.Update(); SiteNotice.Tick(); if(!MissionEditor.i)TreeSurvey.Release(); }
+    void OnDestroy(){SiteNotice.Clear();surfaces.Clear();hooks?.UnpatchSelf();}
 }
 [HarmonyPatch(typeof(NewUnitPanel),"Awake")]
 static class Setup {
@@ -55,7 +45,7 @@ static class SwitchTool {
     }
 }
 
-internal sealed class SiteMenu:MonoBehaviour,IPlacingMenu {
+internal sealed partial class SiteMenu:MonoBehaviour,IPlacingMenu {
     static readonly AccessTools.FieldRef<UnitSelection,IPlacingMenu> Active=AccessTools.FieldRefAccess<UnitSelection,IPlacingMenu>("placingMenu");
     NewUnitPanel panel;
     TMP_Dropdown chooser;
@@ -69,31 +59,19 @@ internal sealed class SiteMenu:MonoBehaviour,IPlacingMenu {
 
     internal void Init(NewUnitPanel p,TMP_Dropdown type,TMP_Dropdown side,SliderToggle again,ValueWrapperGlobalPosition field) {
         panel=p;more=again;position=field;
-        var row=Instantiate(type.transform.parent.gameObject,type.transform.parent.parent,false);
-        row.name="PALA Sites";
-        row.transform.SetSiblingIndex(side.transform.parent.GetSiblingIndex()+1);
-        row.transform.Find("Label").GetComponent<TMP_Text>().text="PALA Sites";
-        chooser=row.GetComponentInChildren<TMP_Dropdown>(true);
-        chooser.onValueChanged=new TMP_Dropdown.DropdownEvent();
-        chooser.ClearOptions();
-        var options=new List<string>{"Choose a site or module"};
-        foreach(var plan in Catalog.All)options.Add((plan.Complete?"Site   /  ":plan.Infrastructure?"Base  /  ":"Part  /  ")+plan.Title);
-        chooser.AddOptions(options);chooser.SetValueWithoutNotify(0);
-        chooser.interactable=true;chooser.RefreshShownValue();
-        chooser.onValueChanged.AddListener(Choose);
-        row.SetActive(true);
-        LayoutRebuilder.MarkLayoutForRebuild((RectTransform)p.transform);
+        chooser=type;
+        AddControls(p,side);
     }
-    void Choose(int number){
-        if(number<=0||!panel||!UnitSelection.i){CancelPlace();return;}
+    internal void Choose(int number){
+        if(!panel||!UnitSelection.i||number<0||number>=Catalog.Menu.Length){CancelPlace();return;}
         if(Owns)Release(false);
-        var owner=Active(UnitSelection.i);
-        if(owner!=null&&!ReferenceEquals(owner,this))owner.CancelPlace();
         if(!panel||!chooser)return;
         chooser.SetValueWithoutNotify(number);
+        selected=number;
         try {
-            fit=new Fit(Catalog.All[number-1]);
+            fit=new Fit(Catalog.Menu[number]);
             preview=new Preview(fit.Plan);
+            ShowControls();
             UnitSelection.i.StartPlaceUnit(this);
         } catch(Exception ex){SitesPlugin.Log.LogError(ex);CancelPlace();}
     }
@@ -101,18 +79,25 @@ internal sealed class SiteMenu:MonoBehaviour,IPlacingMenu {
     void OnDestroy(){Release(true);}
     internal void Release(bool stop){
         if(stop&&Owns)UnitSelection.i.StopPlacingUnit(this);
+        if(fit==null)return;
         fit=null;preview?.Dispose();preview=null;retryHint=null;
-        if(chooser)chooser.SetValueWithoutNotify(0);
+        HideControls();
+        SiteNotice.Place(null);
     }
-    public void CancelPlace(){Release(true);}
+    public void CancelPlace(){
+        Release(true);
+        if(panel && TabSelected && UnitSelection.i)((IPlacingMenu)panel).CancelPlace();
+    }
     public void MoveCursor(Transform cursor){
         if(fit==null || !cursor)return;
         try{
+            SyncHeading(cursor);
             fit.Update(cursor,false);
             position?.SetValue(cursor.position.ToGlobalPosition(),panel,true);
             string hint=Time.unscaledTime<retryTime && retryHint!=null?retryHint:fit.Hint;
             if(fit.Bad<0 && !HasSide())hint="Select a faction to place vehicles";
-            preview.Draw(fit.Origin,fit.Rotation,fit.Defs,fit.Points,fit.Rotations,fit.Roads,fit.Bad,hint);
+            SiteNotice.Place(hint);
+            preview.Draw(fit.Origin,fit.Rotation,fit.Defs,fit.Points,fit.Rotations,fit.Roads,fit.Bad);
         }catch(Exception ex){SitesPlugin.Log.LogError(ex);CancelPlace();}
     }
     bool HasSide()=>!fit.Plan.NeedsSide || (!string.IsNullOrWhiteSpace(MissionEditor.i.stickyFaction)&&FactionRegistry.HqFromName(MissionEditor.i.stickyFaction));
@@ -182,7 +167,7 @@ internal static class SectionStore {
             limit=Catalog.SectionKg;
         else if(key=="ammunitionBunker" && __instance.Range==300f && ___maxCapacity==100000f &&
                 Catalog.Read(unit.UniqueName,key,out var plan,out _,out _) &&
-                plan.District && plan.Revision==Catalog.StoreRevision)
+                plan.District && (plan.Revision==Catalog.StoreRevision || plan.Revision==Catalog.NextRevision))
             // Twelve tonnes in each new permanent magazine. The site can
             // still receive ordinary cargo. Never change the stock definition.
             limit=12000f;

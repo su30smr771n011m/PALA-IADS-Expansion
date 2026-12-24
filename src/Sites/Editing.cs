@@ -36,8 +36,26 @@ static class TerrainMove {
         internal GlobalPosition Previous;
         internal Quaternion Yaw;
         internal Quaternion Heading(){
-            var f=Items[Plan.Anchor].rotation*Vector3.forward;f.y=0;
-            return Quaternion.LookRotation(f)*Quaternion.Euler(0,-Plan.Pieces[Plan.Anchor].Yaw,0);
+            // Fit composes a tilt about a horizontal axis *after* yaw.
+            // Projecting the pitched forward axis adds a little yaw on every
+            // move. Removing the tilt recovers the original rotation instead.
+            var q=Items[Plan.Anchor].rotation;
+            var level=Quaternion.FromToRotation(q*Vector3.up,Vector3.up)*q;
+            return Quaternion.LookRotation(Vector3.ProjectOnPlane(level*Vector3.forward,Vector3.up))*
+                Quaternion.Euler(0,-Plan.Pieces[Plan.Anchor].Yaw,0);
+        }
+        Vector3 Origin(Fit fit,Quaternion heading){
+            // A buried wall's pivot slides downhill by a different amount at
+            // each stop. Use a member with a known, reversible pivot offset.
+            for(int i=0;i<Items.Length;i++){
+                var p=Plan.Pieces[i];
+                if(p.Seat>=0 || !fit.Defs[i])continue;
+                if(!p.Vehicle&&!p.Supply&&!p.Building&&!p.Deck&&!p.Fence)continue;
+                var point=Items[i].globalPosition.ToLocalPosition();
+                if(p.Vehicle||p.Supply)point-=Items[i].rotation*Vector3.up*fit.Defs[i].spawnOffset.y;
+                return point-heading*p.Offset;
+            }
+            return Items[Plan.Anchor].globalPosition.ToLocalPosition()-heading*Plan.Pieces[Plan.Anchor].Offset;
         }
         internal bool Original(){
             Previous=Items[Plan.Anchor].globalPosition;
@@ -46,7 +64,7 @@ static class TerrainMove {
                 var p=Plan.Pieces[i];
                 if(Items[i]==null || Items[i].type!=p.Key)return false;
                 var offset=p.Offset;
-                if(p.Seat>=0)offset+=Quaternion.Euler(0,p.Yaw,0)*Vector3.forward*(Plan.Pieces[p.Seat].Key=="Hulldown1"?-.95f:-.18f);
+                if(p.Seat>=0 && !Plan.Pieces[p.Seat].Deck)offset+=Quaternion.Euler(0,p.Yaw,0)*Vector3.forward*(Plan.Pieces[p.Seat].Key=="Hulldown1"?-.95f:-.18f);
                 var relative=Items[i].globalPosition-Previous;
                 var error=relative-Yaw*(offset-Plan.Pieces[Plan.Anchor].Offset);
                 if(Mathf.Abs(error.x)>.95f||Mathf.Abs(error.z)>.95f)return false;
@@ -61,16 +79,25 @@ static class TerrainMove {
             var delta=at-Previous;
             var heading=Heading();
             if(!copied && delta.x*delta.x+delta.z*delta.z<.00001f && Quaternion.Angle(heading,Yaw)<.005f)return;
-            var origin=at.ToLocalPosition()-heading*Plan.Pieces[Plan.Anchor].Offset;
             var fit=new Fit(Plan);
-            fit.Solve(origin,heading,false,Members);
+            fit.Solve(Origin(fit,heading),heading,false,Members);
             if(fit.Bad>=0){
                 SitesPlugin.Unseated(fit.Hint);
                 return;
             }
             SitesPlugin.Unseated(null);
-            for(int i=0;i<Items.Length;i++)
-                Items[i].SetPosition(fit.Points[i].ToGlobalPosition(),fit.Rotations[i],details);
+            for(int i=0;i<Items.Length;i++){
+                var saved=Items[i];
+                var atPoint=fit.Points[i].ToGlobalPosition();
+                var rotation=fit.Rotations[i];
+                if(copied && saved.Unit && !saved.Unit.didStart){
+                    // A new copy's blocker registers at Start. Its SavedUnit callback
+                    // would also register it on the first transform change. Set the
+                    // pose once here, then notify all other wrapper subscribers.
+                    saved.Unit.transform.SetPositionAndRotation(atPoint.ToLocalPosition(),rotation);
+                    saved.SetPosition(atPoint,rotation,saved);
+                }else saved.SetPosition(atPoint,rotation,details);
+            }
         }
     }
     static void Prefix(MultiSelectSelectionDetails __instance,MethodBase __originalMethod,out Batch __state){

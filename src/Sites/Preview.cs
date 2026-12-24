@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using TMPro;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.UI;
@@ -24,10 +23,7 @@ internal sealed class Preview : IDisposable
     Transform paths;
     Mesh ink;
     Material bank, machine, invalid;
-    TextMeshProUGUI caption;
-    RectTransform plaque, focus;
-    Image accent;
-    int lastBad = int.MinValue;
+    RectTransform focus;
     bool disposed;
     readonly Plan plan;
     internal Preview(Plan from){plan=from;}
@@ -98,7 +94,8 @@ internal sealed class Preview : IDisposable
     Material Surface(Material source,Material fallback)
     {
         if (!source) return fallback;
-        if (!source.HasProperty("_BaseColor")) return source;
+        // Runway and refinery shader graphs use this name for a texture.
+        if (!source.HasColor("_BaseColor")) return source;
         if (tints.TryGetValue(source,out var found)) return found;
         var mat=new Material(source){hideFlags=Private};
         owned.Add(mat);
@@ -110,7 +107,7 @@ internal sealed class Preview : IDisposable
             baseColor=new Color32(117,113,82,255);
         else baseColor*=vehicle ? new Color(.85f,1f,.94f,1) : new Color(.68f,.76f,.68f,1);
         mat.SetColor("_BaseColor",baseColor);
-        if (mat.HasProperty("_EmissionColor"))
+        if (mat.HasColor("_EmissionColor"))
         {
             // Retain the vehicle's shape in shadow without blowing out sunlit faces.
             if (vehicle) mat.EnableKeyword("_EMISSION");
@@ -370,26 +367,6 @@ internal sealed class Preview : IDisposable
             scale.referenceResolution=new Vector2(1920,1080);
             scale.matchWidthOrHeight=.65f;
         }
-        plaque=Rect("Status",screen,new Vector2(.5f,0f),new Vector2(420,38));
-        plaque.anchoredPosition=new Vector2(0,79);
-        Fill(plaque,new Color32(39,45,42,231));
-        var stripe=Rect("State",plaque,new Vector2(0,.5f),new Vector2(4,38));
-        stripe.pivot=new Vector2(0,.5f);
-        accent=Fill(stripe,Mint);
-        var text=Rect("Hint",plaque,Vector2.one*.5f,Vector2.zero);
-        text.anchorMin=Vector2.zero;
-        text.anchorMax=Vector2.one;
-        text.offsetMin=new Vector2(16,0);
-        text.offsetMax=new Vector2(-12,0);
-        caption=text.gameObject.AddComponent<TextMeshProUGUI>();
-        var sample=panel ? panel.GetComponentInChildren<TextMeshProUGUI>(true) : null;
-        if (sample && sample.font) caption.font=sample.font;
-        caption.richText=false;
-        caption.raycastTarget=false;
-        caption.fontSize=18;
-        caption.alignment=TextAlignmentOptions.Center;
-        caption.textWrappingMode=TextWrappingModes.NoWrap;
-        caption.overflowMode=TextOverflowModes.Ellipsis;
 
         // Brackets remain readable over water or when a hill hides the mesh.
         focus=Rect("Obstruction",screen,Vector2.one*.5f,new Vector2(44,44));
@@ -406,20 +383,10 @@ internal sealed class Preview : IDisposable
         focus.gameObject.SetActive(false);
     }
 
-    void Feedback(int badIndex,Vector3 point,string hint)
+    void Feedback(int badIndex,Vector3 point)
     {
         if (!ui) return;
         bool bad=badIndex!=-1;
-        hint??=string.Empty;
-        if (lastBad!=badIndex || !string.Equals(caption.text,hint,StringComparison.Ordinal))
-        {
-            lastBad=badIndex;
-            caption.color=bad ? Alert : Color.white;
-            accent.color=bad ? Alert : Mint;
-            caption.text=hint;
-            plaque.sizeDelta=new Vector2(Mathf.Clamp(caption.GetPreferredValues(hint).x+46,150,1050),38);
-            plaque.gameObject.SetActive(hint.Length>0);
-        }
         var owner=CameraStateManager.i;
         var camera=bad && owner ? owner.mainCamera : null;
         Vector3 v=camera ? camera.WorldToViewportPoint(point) : Vector3.zero;
@@ -434,7 +401,7 @@ internal sealed class Preview : IDisposable
 
     internal void Draw(Vector3 origin, Quaternion yaw, IReadOnlyList<UnitDefinition> definitions,
         IReadOnlyList<Vector3> positions, IReadOnlyList<Quaternion> rotations,
-        IReadOnlyList<Vector3[]> roads, int badIndex, string hint)
+        IReadOnlyList<Vector3[]> roads, int badIndex)
     {
         if (disposed) return;
         if (!world) Create();
@@ -459,7 +426,7 @@ internal sealed class Preview : IDisposable
             m.Highlight(i==badIndex);
         }
         Guide(origin,yaw,roads);
-        Feedback(badIndex,badIndex>=0 && badIndex<count ? positions[badIndex] : origin,hint);
+        Feedback(badIndex,badIndex>=0 && badIndex<count ? positions[badIndex] : origin);
     }
 
     static void Retire(GameObject go)

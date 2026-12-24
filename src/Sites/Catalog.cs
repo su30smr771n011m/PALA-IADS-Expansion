@@ -62,8 +62,9 @@ internal sealed class Plan {
         return former?.Pieces.Count==count?former:this;
     }
     internal int Anchor;
-    internal bool District=>Id=="97R"||Id=="97E"||Id=="97X";
-    internal bool Complete=>District||Id=="97P"||Id=="97A"||Id=="97B"||Id=="42A"||Id=="42B";
+    internal bool District=>Id=="97R"||Id=="97E"||Id=="97X"||Id=="42R";
+    internal bool Complete=>District||Id=="97P"||Id=="97A"||Id=="97B"||Id=="42A"||Id=="42B"||
+        Id=="42C"||Id=="42D"||Id=="43C"||Id=="45C"||Id=="97C"||Id=="97D"||Id=="97M";
     internal bool Infrastructure=>Id=="H"||Id=="A"||Id=="K"||Id=="W"||Id=="Q"||Id=="VP"||Id=="FP"||Id=="LP";
     internal Plan(string id,string title) {Id=id; Title=title;}
     internal int Add(string key,string label,float x,float z,float yaw=0,int seat=-1) {
@@ -124,6 +125,7 @@ internal static partial class Catalog {
     static readonly Plan[] core=Layouts();
     internal static readonly Plan[] Prior=Array.ConvertAll(core,Stock);
     internal static readonly Plan[] All=Array.ConvertAll(core,Issue);
+    internal static readonly Plan[] Menu=MenuPlans();
     internal static readonly Plan TruckPair=FormerPair();
     static readonly Dictionary<string,Plan> oldLoads=OldLoads();
     internal static bool IsSectionReserve(string id,string type)=>
@@ -139,15 +141,19 @@ internal static partial class Catalog {
         string key=id.Substring(serialEnd+1,end-serialEnd-1);
         string tail=id.Substring(end+1);
         bool recent=tail.StartsWith(StoreRevision,StringComparison.Ordinal);
-        foreach(var item in recent?All:Prior)if(item.Id==key){plan=item;break;}
+        bool next=tail.StartsWith(NextRevision,StringComparison.Ordinal);
+        foreach(var item in next?Menu:recent?All:Prior)if(item.Id==key){plan=item;break;}
         if(key=="97P")plan=Catalog.Original;
         if(plan==null)return false;
-        if(recent){
-            if(plan.Revision.Length==0)return false;
-            tail=tail.Substring(plan.Revision.Length);
+        if(recent||next){
+            // The issued pair reused the unmarked pallet layout. Accept an
+            // explicit B marker too, but never reinterpret it as a C pair.
+            string marker=next?NextRevision:StoreRevision;
+            if(plan.Revision!=marker && !(recent && key=="42B"))return false;
+            tail=tail.Substring(marker.Length);
         }
-        if(key=="42B" && type=="Truck2-M")plan=TruckPair;
-        if(type=="MunitionsPallet1" && (plan.Pallets==0 ||
+        if(!next && key=="42B" && type=="Truck2-M")plan=TruckPair;
+        if(!next && type=="MunitionsPallet1" && (plan.Pallets==0 ||
             (key=="42B" && !tail.StartsWith(SectionReserve,StringComparison.Ordinal)))){
             plan=plan.PalletEdition;
             if(plan==null)return false;

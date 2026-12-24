@@ -68,7 +68,7 @@ internal sealed class SiteFinish {
     }
     static bool Same(Color a,Color b)=>Mathf.Abs(a.r-b.r)+Mathf.Abs(a.g-b.g)+Mathf.Abs(a.b-b.b)<.005f;
     static Color Read(Renderer r,Material m,int index){
-        if(!m||!m.HasProperty(Tint))return Color.clear;
+        if(!m||!m.HasColor(Tint))return Color.clear;
         scratch.Clear();r.GetPropertyBlock(scratch,index);
         return scratch.HasColor(Tint)?scratch.GetColor(Tint):m.GetColor(Tint);
     }
